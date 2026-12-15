@@ -20,6 +20,12 @@ O token expira em uma hora. Dados inválidos recebem HTTP 400 e credenciais recu
 
 O login depende de dados nas tabelas `usuario`, `escopo` e `atribuicao_papel`. As migrations e os seeds serão adicionados em uma entrega própria. Os dados iniciais devem usar e-mails em minúsculas e hashes gerados com `gerarHashSenha` em `src/modules/auth/password.ts`.
 
+## Catálogo de tipos de demanda
+
+`GET /tipos-demanda` requer `Authorization: Bearer <accessToken>` e retorna os tipos ativos autorizados para o escopo do vínculo vigente de Solicitante. A resposta inclui `id`, `nome` e `checklist`. Cada pergunta tem `codigo`, `texto`, `obrigatoria` e `exigeConfirmacao`.
+
+Uma sessão inválida recebe HTTP 401. Uma conta sem exatamente um vínculo ativo de Solicitante recebe HTTP 403. A API obtém o escopo dos vínculos da conta e utiliza as tabelas `tipo_demanda` e `tipo_demanda_escopo`.
+
 ## Comandos
 
 | Comando | Finalidade |
@@ -27,7 +33,7 @@ O login depende de dados nas tabelas `usuario`, `escopo` e `atribuicao_papel`. A
 | `pnpm build` | Compilar a API. |
 | `pnpm start` | Executar a API compilada. |
 | `pnpm lint` | Verificar o código. |
-| `pnpm test` | Executar os testes de saúde e autenticação. |
+| `pnpm test` | Executar os testes de saúde, autenticação e catálogo. |
 | `pnpm db:migrate` | Aplicar migrations do Knex. |
 | `pnpm db:rollback` | Reverter o último lote de migrations. |
 | `pnpm db:seed` | Executar os seeds do Knex. |

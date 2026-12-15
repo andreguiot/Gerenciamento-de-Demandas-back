@@ -1,0 +1,77 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { UsuarioAutenticado } from '../auth/auth.entity';
+import { obterEscopoSolicitante } from '../auth/escopo-solicitante';
+import { formulariosPorTipo } from '../tipos-demanda/formularios';
+import { TiposDemandaRepository } from '../tipos-demanda/tipos-demanda.repository';
+import { ArquivoRecebido, validarAnexos } from './anexos-abertura';
+import type { AbrirSolicitacaoDto } from './dto/abrir-solicitacao.dto';
+import { SolicitacoesRepository } from './solicitacoes.repository';
+import { validarChecklist, validarFormulario, validarId } from './validar-abertura';
+
+@Injectable()
+export class SolicitacoesService {
+  constructor(
+    private readonly solicitacoes: SolicitacoesRepository,
+    private readonly tiposDemanda: TiposDemandaRepository,
+  ) {}
+
+  abrir(usuario: UsuarioAutenticado, dto: AbrirSolicitacaoDto, arquivos: ArquivoRecebido[]) {
+    const dono = this.donoDaSolicitacao(usuario);
+    const tipoDemandaId = validarId(dto.tipoDemandaId);
+
+    return this.solicitacoes.emTransacao(async (trx) => {
+      const tipo = await this.tiposDemanda.buscarAtivoPorEscopo(trx, tipoDemandaId, dono.escopoId);
+      if (!tipo) {
+        throw new ForbiddenException('Tipo de demanda indisponível para o seu escopo.');
+      }
+
+      const formulario = formulariosPorTipo.get(tipo.nome);
+      if (!formulario) {
+        throw new BadRequestException('O tipo de demanda não oferece um formulário de abertura.');
+      }
+
+      const id = await this.solicitacoes.registrar(trx, {
+        ...dono,
+        tipoDemandaId,
+        dadosFormulario: validarFormulario(formulario, dto.dadosFormulario, dto.dataLimite),
+        respostasChecklist: validarChecklist(tipo.checklist, dto.respostasChecklist),
+        dataLimite: dto.dataLimite,
+        anexos: validarAnexos(arquivos, formulario.anexoObrigatorio),
+      });
+      const solicitacao = await this.solicitacoes.detalhar(dono, id, trx);
+      if (!solicitacao) {
+        throw new Error('A solicitação registrada não foi encontrada.');
+      }
+
+      return solicitacao;
+    });
+  }
+
+  listar(usuario: UsuarioAutenticado) {
+    return this.solicitacoes.listar(this.donoDaSolicitacao(usuario));
+  }
+
+  async detalhar(usuario: UsuarioAutenticado, id: string) {
+    const solicitacao = await this.solicitacoes.detalhar(this.donoDaSolicitacao(usuario), validarId(id));
+    if (!solicitacao) {
+      throw new NotFoundException('Solicitação não encontrada.');
+    }
+
+    return solicitacao;
+  }
+
+  async baixarAnexo(usuario: UsuarioAutenticado, solicitacaoId: string, anexoId: string) {
+    const anexo = await this.solicitacoes.buscarAnexo(
+      this.donoDaSolicitacao(usuario), validarId(solicitacaoId), validarId(anexoId),
+    );
+    if (!anexo) {
+      throw new NotFoundException('Anexo não encontrado.');
+    }
+
+    return anexo;
+  }
+
+  private donoDaSolicitacao(usuario: UsuarioAutenticado) {
+    return { usuarioId: usuario.id, escopoId: obterEscopoSolicitante(usuario) };
+  }
+}

@@ -1,0 +1,121 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { Knex } from 'knex';
+import { KNEX } from '../../database/database.module';
+import type {
+  AnexoSolicitacao,
+  ConteudoAnexo,
+  NovoAnexo,
+  RespostaChecklist,
+  SolicitacaoDetalhe,
+  SolicitacaoResumo,
+} from './solicitacoes.entity';
+
+interface DonoSolicitacao {
+  usuarioId: string;
+  escopoId: string;
+}
+
+interface NovaSolicitacao extends DonoSolicitacao {
+  tipoDemandaId: string;
+  dadosFormulario: Record<string, string>;
+  respostasChecklist: RespostaChecklist[];
+  dataLimite?: string;
+  anexos: NovoAnexo[];
+}
+
+@Injectable()
+export class SolicitacoesRepository {
+  constructor(@Inject(KNEX) private readonly database: Knex) {}
+
+  emTransacao<T>(operacao: (trx: Knex.Transaction) => Promise<T>): Promise<T> {
+    return this.database.transaction(operacao);
+  }
+
+  async registrar(trx: Knex.Transaction, nova: NovaSolicitacao): Promise<string> {
+    const [{ id }] = await trx('solicitacao').insert({
+      tipo_demanda_id: nova.tipoDemandaId,
+      solicitante_id: nova.usuarioId,
+      escopo_id: nova.escopoId,
+      dados_formulario: nova.dadosFormulario,
+      respostas_checklist: JSON.stringify(nova.respostasChecklist),
+      data_limite: nova.dataLimite ?? null,
+    }).returning<{ id: string }[]>('id');
+
+    if (nova.anexos.length > 0) {
+      await trx('anexo').insert(nova.anexos.map((anexo) => ({
+        solicitacao_id: id,
+        enviado_por_usuario_id: nova.usuarioId,
+        nome_arquivo: anexo.nomeArquivo,
+        tipo_midia: anexo.tipoMidia,
+        conteudo: anexo.conteudo,
+      })));
+    }
+
+    return id;
+  }
+
+  listar(dono: DonoSolicitacao): Promise<SolicitacaoResumo[]> {
+    return this.consultaProprias(this.database, dono)
+      .orderBy([{ column: 's.criada_em', order: 'desc' }, { column: 's.id', order: 'desc' }]);
+  }
+
+  async detalhar(
+    dono: DonoSolicitacao,
+    id: string,
+    banco: Knex = this.database,
+  ): Promise<SolicitacaoDetalhe | undefined> {
+    const solicitacao = await this.consultaProprias(banco, dono)
+      .where('s.id', id)
+      .first<Omit<SolicitacaoDetalhe, 'anexos'> | undefined>({
+        dadosFormulario: 's.dados_formulario',
+        respostasChecklist: 's.respostas_checklist',
+        pendencia: 's.pendencia',
+        atualizadaEm: 's.atualizada_em',
+      });
+
+    if (!solicitacao) {
+      return undefined;
+    }
+
+    const anexos = await banco('anexo as a').where('a.solicitacao_id', id)
+      .select<AnexoSolicitacao[]>(...this.colunasAnexo(banco)).orderBy('a.id');
+
+    return { ...solicitacao, anexos };
+  }
+
+  buscarAnexo(dono: DonoSolicitacao, solicitacaoId: string, anexoId: string) {
+    return this.database('anexo as a')
+      .join('solicitacao as s', 's.id', 'a.solicitacao_id')
+      .where({
+        's.solicitante_id': dono.usuarioId,
+        's.escopo_id': dono.escopoId,
+        's.id': solicitacaoId,
+        'a.id': anexoId,
+      })
+      .select(...this.colunasAnexo(this.database))
+      .first<ConteudoAnexo | undefined>('a.conteudo');
+  }
+
+  private consultaProprias(banco: Knex, dono: DonoSolicitacao) {
+    return banco('solicitacao as s')
+      .join('tipo_demanda as t', 't.id', 's.tipo_demanda_id')
+      .where({ 's.solicitante_id': dono.usuarioId, 's.escopo_id': dono.escopoId })
+      .select<SolicitacaoResumo[]>(
+        's.id',
+        's.tipo_demanda_id as tipoDemandaId',
+        't.nome as tipoDemandaNome',
+        's.status',
+        banco.raw(`to_char(s.data_limite, 'YYYY-MM-DD') as "dataLimite"`),
+        's.criada_em as criadaEm',
+      );
+  }
+
+  private colunasAnexo(banco: Knex) {
+    return [
+      'a.id',
+      'a.nome_arquivo as nomeArquivo',
+      'a.tipo_midia as tipoMidia',
+      banco.raw('octet_length(a.conteudo) as "tamanhoBytes"'),
+    ];
+  }
+}

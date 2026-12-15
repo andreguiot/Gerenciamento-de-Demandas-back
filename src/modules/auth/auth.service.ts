@@ -7,7 +7,7 @@ import { verificarSenha } from './password';
 
 export const JWT_EXPIRACAO_SEGUNDOS = 3600;
 
-interface Sessao {
+export interface Sessao {
   accessToken: string;
   tokenType: 'Bearer';
   expiresIn: number;

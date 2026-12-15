@@ -13,6 +13,10 @@ API NestJS do protótipo Alocc, com PostgreSQL e Knex. O frontend React será ex
 
 O CORS usa `FRONTEND_ORIGIN`, com padrão local `http://localhost:5173`.
 
+## Swagger
+
+Com a API em execução, acesse `http://localhost:3000/docs`. Execute o login, copie o `accessToken` e cole-o em **Authorize** para consultar o catálogo pela interface. A especificação OpenAPI está em `/docs-json`. A documentação está disponível quando `NODE_ENV` é diferente de `production`.
+
 ## Login
 
 `POST /auth/login` recebe JSON com `email` e `senha`. O sucesso retorna HTTP 200 com `accessToken`, `tokenType` igual a `Bearer`, `expiresIn` em segundos e `usuario` com `id`, `nome`, `email` e `atribuicoes`. Cada atribuição informa `papel`, `escopoId`, `escopoNome` e `escopoTipo`. Os identificadores são strings.

@@ -40,7 +40,39 @@ Reaplicar o seed preserva registros existentes, incluindo senhas e vínculos rev
 
 `GET /tipos-demanda` requer `Authorization: Bearer <accessToken>` e retorna os tipos ativos autorizados para o escopo do vínculo vigente de Solicitante. A resposta inclui `id`, `nome` e `checklist`. Cada pergunta tem `codigo`, `texto`, `obrigatoria` e `exigeConfirmacao`.
 
-Uma sessão inválida recebe HTTP 401. Uma conta sem exatamente um vínculo ativo de Solicitante recebe HTTP 403. A API obtém o escopo dos vínculos da conta e utiliza as tabelas `tipo_demanda` e `tipo_demanda_escopo`.
+Uma sessão inválida recebe HTTP 401. Uma conta sem exatamente um vínculo ativo de Solicitante recebe HTTP 403. Cada tipo também retorna `formulario` com os campos obrigatórios e a indicação de prazo e anexo obrigatório. Um tipo sem configuração de abertura retorna `formulario: null`.
+
+## Abertura e acompanhamento
+
+Rode `pnpm db:migrate` para criar as tabelas de solicitações e anexos. No Swagger, faça login e use **Authorize** antes de chamar as rotas.
+
+| Rota | Operação |
+| --- | --- |
+| `POST /solicitacoes` | Abre uma demanda como `RECEBIDA` e retorna seu detalhe. |
+| `GET /solicitacoes` | Lista os próprios pedidos do mais recente para o mais antigo. |
+| `GET /solicitacoes/:id` | Mostra formulário, checklist, status e metadados dos anexos do próprio pedido. |
+| `GET /solicitacoes/:id/anexos/:anexoId` | Baixa um anexo do próprio pedido. |
+
+No `POST`, use `multipart/form-data` com `tipoDemandaId` do catálogo, `dadosFormulario` e `respostasChecklist` como objetos JSON serializados. Envie `dataLimite` no formato `AAAA-MM-DD` quando aplicável e use o campo `anexos` para até três arquivos PDF ou DOCX de até 5 MiB cada.
+
+Para **Revisão de contrato com fornecedor**, envie a minuta, o prazo e estes campos:
+
+```json
+{
+  "razao_social": "Fornecedor de teste",
+  "cnpj": "12.345.678/0001-95",
+  "objeto_contrato": "Prestação de serviços",
+  "valor": "1250.50",
+  "vigencia_inicio": "2027-01-01",
+  "vigencia_fim": "2027-12-31"
+}
+```
+
+Com o checklist do seed, envie `{"aprovacao_gestor":true,"contrato_anterior":false}`. A aprovação exige confirmação e a pergunta sobre contrato anterior aceita `false`.
+
+Para **Contrato com cliente**, envie `nome_cliente`, `tipo_servico_contratado`, `condicoes_comerciais` e `assessor_responsavel`. O checklist do seed exige `{"condicoes_aprovadas":true}`. Anexo e prazo são opcionais.
+
+O servidor usa o usuário e o escopo da sessão para registrar e consultar os pedidos. Os anexos são gravados como bytes no PostgreSQL junto com a solicitação, na mesma transação. A consulta de um pedido ou anexo alheio retorna HTTP 404.
 
 ## Comandos
 
@@ -49,7 +81,7 @@ Uma sessão inválida recebe HTTP 401. Uma conta sem exatamente um vínculo ativ
 | `pnpm build` | Compilar a API. |
 | `pnpm start` | Executar a API compilada. |
 | `pnpm lint` | Verificar o código. |
-| `pnpm test` | Executar os testes de saúde, autenticação e catálogo. |
+| `pnpm test` | Executar os testes de saúde, autenticação, catálogo e abertura. |
 | `pnpm db:migrate` | Aplicar migrations do Knex. |
 | `pnpm db:rollback` | Reverter o último lote de migrations. |
 | `pnpm db:seed` | Executar os seeds do Knex. |

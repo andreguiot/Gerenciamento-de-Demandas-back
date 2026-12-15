@@ -1,6 +1,8 @@
-import 'dotenv/config';
 import { join } from 'node:path';
+import { config } from 'dotenv';
 import type { Knex } from 'knex';
+
+config({ path: join(__dirname, '..', '..', '.env'), quiet: true });
 
 export function createKnexConfig(): Knex.Config {
   const connection = process.env.DATABASE_URL;

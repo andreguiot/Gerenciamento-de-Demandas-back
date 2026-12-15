@@ -5,7 +5,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiBadRequestResponse, ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse,
   ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces,
-  ApiResponse, ApiTags, ApiUnauthorizedResponse,
+  ApiResponse, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { UsuarioAtual } from '../../common/decorators/usuario-atual.decorator';
 import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
@@ -46,6 +46,7 @@ export class SolicitacoesController {
   @ApiBadRequestResponse({ description: 'Formulário, checklist ou anexos obrigatórios inválidos.' })
   @ApiResponse({ status: 413, description: 'Arquivo acima do limite de 5 MiB.' })
   @ApiResponse({ status: 415, description: 'Formato de anexo incompatível.' })
+  @ApiServiceUnavailableResponse({ description: 'Armazenamento de anexos indisponível.' })
   abrir(
     @UsuarioAtual() usuario: UsuarioAutenticado,
     @Body() dto: AbrirSolicitacaoDto,
@@ -78,6 +79,7 @@ export class SolicitacoesController {
   @ApiProduces('application/octet-stream')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   @ApiNotFoundResponse({ description: 'Anexo não encontrado no pedido da conta.' })
+  @ApiServiceUnavailableResponse({ description: 'Armazenamento de anexos indisponível.' })
   async baixarAnexo(
     @UsuarioAtual() usuario: UsuarioAutenticado,
     @Param('id') id: string,

@@ -1,50 +1,70 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException,
+} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { SupabaseStorage } from '../../common/storage/supabase-storage';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { obterEscopoSolicitante } from '../auth/escopo-solicitante';
 import { formulariosPorTipo } from '../tipos-demanda/formularios';
 import { TiposDemandaRepository } from '../tipos-demanda/tipos-demanda.repository';
 import { ArquivoRecebido, validarAnexos } from './anexos-abertura';
 import type { AbrirSolicitacaoDto } from './dto/abrir-solicitacao.dto';
+import type { NovoAnexo, NovoAnexoArmazenado } from './solicitacoes.entity';
 import { SolicitacoesRepository } from './solicitacoes.repository';
 import { validarChecklist, validarFormulario, validarId } from './validar-abertura';
 
 @Injectable()
 export class SolicitacoesService {
+  private readonly logger = new Logger(SolicitacoesService.name);
+
   constructor(
     private readonly solicitacoes: SolicitacoesRepository,
     private readonly tiposDemanda: TiposDemandaRepository,
   ) {}
 
-  abrir(usuario: UsuarioAutenticado, dto: AbrirSolicitacaoDto, arquivos: ArquivoRecebido[]) {
+  async abrir(usuario: UsuarioAutenticado, dto: AbrirSolicitacaoDto, arquivos: ArquivoRecebido[]) {
     const dono = this.donoDaSolicitacao(usuario);
     const tipoDemandaId = validarId(dto.tipoDemandaId);
 
-    return this.solicitacoes.emTransacao(async (trx) => {
-      const tipo = await this.tiposDemanda.buscarAtivoPorEscopo(trx, tipoDemandaId, dono.escopoId);
-      if (!tipo) {
-        throw new ForbiddenException('Tipo de demanda indisponível para o seu escopo.');
-      }
+    const chavesTentadas: string[] = [];
+    let storage: SupabaseStorage | undefined;
+    try {
+      return await this.solicitacoes.emTransacao(async (trx) => {
+        const tipo = await this.tiposDemanda.buscarAtivoPorEscopo(trx, tipoDemandaId, dono.escopoId);
+        if (!tipo) {
+          throw new ForbiddenException('Tipo de demanda indisponível para o seu escopo.');
+        }
 
-      const formulario = formulariosPorTipo.get(tipo.nome);
-      if (!formulario) {
-        throw new BadRequestException('O tipo de demanda não oferece um formulário de abertura.');
-      }
+        const formulario = formulariosPorTipo.get(tipo.nome);
+        if (!formulario) {
+          throw new BadRequestException('O tipo de demanda não oferece um formulário de abertura.');
+        }
 
-      const id = await this.solicitacoes.registrar(trx, {
-        ...dono,
-        tipoDemandaId,
-        dadosFormulario: validarFormulario(formulario, dto.dadosFormulario, dto.dataLimite),
-        respostasChecklist: validarChecklist(tipo.checklist, dto.respostasChecklist),
-        dataLimite: dto.dataLimite,
-        anexos: validarAnexos(arquivos, formulario.anexoObrigatorio),
+        const dadosFormulario = validarFormulario(formulario, dto.dadosFormulario, dto.dataLimite);
+        const respostasChecklist = validarChecklist(tipo.checklist, dto.respostasChecklist);
+        const anexos = validarAnexos(arquivos, formulario.anexoObrigatorio);
+        if (anexos.length > 0) {
+          storage = await this.acessarStorage(() => SupabaseStorage.abrirBucketPrivado());
+        }
+
+        const armazenados = storage ? await this.enviarAnexos(storage, anexos, chavesTentadas) : [];
+        const id = await this.solicitacoes.registrar(trx, {
+          ...dono, tipoDemandaId, dadosFormulario, respostasChecklist,
+          dataLimite: dto.dataLimite, anexos: armazenados,
+        });
+        const solicitacao = await this.solicitacoes.detalhar(dono, id, trx);
+        if (!solicitacao) {
+          throw new Error('A solicitação registrada não foi encontrada.');
+        }
+
+        return solicitacao;
       });
-      const solicitacao = await this.solicitacoes.detalhar(dono, id, trx);
-      if (!solicitacao) {
-        throw new Error('A solicitação registrada não foi encontrada.');
+    } catch (erro) {
+      if (storage && chavesTentadas.length > 0) {
+        await this.limparAnexosSemRegistro(storage, chavesTentadas);
       }
-
-      return solicitacao;
-    });
+      throw erro;
+    }
   }
 
   listar(usuario: UsuarioAutenticado) {
@@ -68,7 +88,47 @@ export class SolicitacoesService {
       throw new NotFoundException('Anexo não encontrado.');
     }
 
-    return anexo;
+    const { caminhoArmazenamento, ...metadados } = anexo;
+    const conteudo = await this.acessarStorage(async () => {
+      const storage = await SupabaseStorage.abrirBucketPrivado();
+      const arquivo = await storage.baixar(caminhoArmazenamento);
+      if (arquivo.length !== anexo.tamanhoBytes) {
+        throw new Error('O tamanho do anexo diverge do registro no banco.');
+      }
+      return arquivo;
+    });
+
+    return { ...metadados, conteudo };
+  }
+
+  private async enviarAnexos(storage: SupabaseStorage, anexos: NovoAnexo[], chaves: string[]) {
+    const armazenados: NovoAnexoArmazenado[] = [];
+    for (const { nomeArquivo, tipoMidia, conteudo } of anexos) {
+      const caminhoArmazenamento = `solicitacoes/${randomUUID()}`;
+      chaves.push(caminhoArmazenamento);
+      await this.acessarStorage(() => storage.enviar(caminhoArmazenamento, conteudo, tipoMidia));
+      armazenados.push({ nomeArquivo, tipoMidia, caminhoArmazenamento, tamanhoBytes: conteudo.length });
+    }
+    return armazenados;
+  }
+
+  private async limparAnexosSemRegistro(storage: SupabaseStorage, chaves: string[]) {
+    try {
+      // Confirma a ausência do registro antes da remoção, inclusive se o commit perdeu a conexão.
+      const registradas = new Set(await this.solicitacoes.listarChavesRegistradas(chaves));
+      await storage.remover(chaves.filter((chave) => !registradas.has(chave)));
+    } catch {
+      this.logger.warn(`Confirme no banco antes de remover possíveis anexos órfãos: ${chaves.join(', ')}`);
+    }
+  }
+
+  private async acessarStorage<T>(operacao: () => Promise<T>): Promise<T> {
+    try {
+      return await operacao();
+    } catch (erro) {
+      this.logger.warn(erro instanceof Error ? erro.message : 'Falha no Supabase Storage.');
+      throw new ServiceUnavailableException('Armazenamento de anexos indisponível.');
+    }
   }
 
   private donoDaSolicitacao(usuario: UsuarioAutenticado) {

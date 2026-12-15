@@ -3,8 +3,8 @@ import type { Knex } from 'knex';
 import { KNEX } from '../../database/database.module';
 import type {
   AnexoSolicitacao,
-  ConteudoAnexo,
-  NovoAnexo,
+  AnexoArmazenado,
+  NovoAnexoArmazenado,
   RespostaChecklist,
   SolicitacaoDetalhe,
   SolicitacaoResumo,
@@ -20,7 +20,7 @@ interface NovaSolicitacao extends DonoSolicitacao {
   dadosFormulario: Record<string, string>;
   respostasChecklist: RespostaChecklist[];
   dataLimite?: string;
-  anexos: NovoAnexo[];
+  anexos: NovoAnexoArmazenado[];
 }
 
 @Injectable()
@@ -47,7 +47,8 @@ export class SolicitacoesRepository {
         enviado_por_usuario_id: nova.usuarioId,
         nome_arquivo: anexo.nomeArquivo,
         tipo_midia: anexo.tipoMidia,
-        conteudo: anexo.conteudo,
+        caminho_armazenamento: anexo.caminhoArmazenamento,
+        tamanho_bytes: anexo.tamanhoBytes,
       })));
     }
 
@@ -78,7 +79,7 @@ export class SolicitacoesRepository {
     }
 
     const anexos = await banco('anexo as a').where('a.solicitacao_id', id)
-      .select<AnexoSolicitacao[]>(...this.colunasAnexo(banco)).orderBy('a.id');
+      .select<AnexoSolicitacao[]>(...this.colunasAnexo()).orderBy('a.id');
 
     return { ...solicitacao, anexos };
   }
@@ -92,8 +93,12 @@ export class SolicitacoesRepository {
         's.id': solicitacaoId,
         'a.id': anexoId,
       })
-      .select(...this.colunasAnexo(this.database))
-      .first<ConteudoAnexo | undefined>('a.conteudo');
+      .select(...this.colunasAnexo())
+      .first<AnexoArmazenado | undefined>('a.caminho_armazenamento as caminhoArmazenamento');
+  }
+
+  listarChavesRegistradas(chaves: string[]): Promise<string[]> {
+    return this.database('anexo').whereIn('caminho_armazenamento', chaves).pluck('caminho_armazenamento');
   }
 
   private consultaProprias(banco: Knex, dono: DonoSolicitacao) {
@@ -110,12 +115,12 @@ export class SolicitacoesRepository {
       );
   }
 
-  private colunasAnexo(banco: Knex) {
+  private colunasAnexo() {
     return [
       'a.id',
       'a.nome_arquivo as nomeArquivo',
       'a.tipo_midia as tipoMidia',
-      banco.raw('octet_length(a.conteudo) as "tamanhoBytes"'),
+      'a.tamanho_bytes as tamanhoBytes',
     ];
   }
 }

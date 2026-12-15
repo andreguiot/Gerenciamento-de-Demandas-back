@@ -26,6 +26,12 @@ export interface ConteudoAnexo extends AnexoSolicitacao {
 
 export type NovoAnexo = Pick<ConteudoAnexo, 'nomeArquivo' | 'tipoMidia' | 'conteudo'>;
 
+export interface AnexoArmazenado extends AnexoSolicitacao {
+  caminhoArmazenamento: string;
+}
+
+export type NovoAnexoArmazenado = Omit<AnexoArmazenado, 'id'>;
+
 export interface SolicitacaoResumo {
   id: string;
   tipoDemandaId: string;

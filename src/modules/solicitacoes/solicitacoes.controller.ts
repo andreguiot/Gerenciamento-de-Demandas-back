@@ -1,0 +1,96 @@
+import {
+  Body, Controller, Get, Header, Param, Post, StreamableFile, UploadedFiles, UseGuards, UseInterceptors,
+} from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBadRequestResponse, ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse,
+  ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces,
+  ApiResponse, ApiTags, ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { UsuarioAtual } from '../../common/decorators/usuario-atual.decorator';
+import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
+import type { UsuarioAutenticado } from '../auth/auth.entity';
+import { ArquivoRecebido, MAX_ANEXOS, MAX_BYTES_ANEXO } from './anexos-abertura';
+import { AbrirSolicitacaoDto } from './dto/abrir-solicitacao.dto';
+import { SolicitacaoDetalheDto, SolicitacaoResumoDto } from './dto/solicitacao-resposta.dto';
+import { SolicitacoesService } from './solicitacoes.service';
+
+@Controller('solicitacoes')
+@UseGuards(AutenticacaoGuard)
+@ApiTags('Solicitações')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse({ description: 'Token Bearer ausente, inválido ou expirado.' })
+@ApiForbiddenResponse({ description: 'A conta precisa de um vínculo ativo de Solicitante e acesso ao tipo.' })
+export class SolicitacoesController {
+  constructor(private readonly solicitacoes: SolicitacoesService) {}
+
+  @Post()
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(FilesInterceptor('anexos', MAX_ANEXOS, {
+    limits: { fileSize: MAX_BYTES_ANEXO + 1, files: MAX_ANEXOS, fields: 4, fieldSize: 32768 },
+  }))
+  @ApiOperation({ summary: 'Abrir uma demanda jurídica' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: {
+    type: 'object',
+    required: ['tipoDemandaId', 'dadosFormulario', 'respostasChecklist'],
+    properties: {
+      tipoDemandaId: { type: 'string', description: 'ID retornado em GET /tipos-demanda' },
+      dadosFormulario: { type: 'string', description: 'Objeto JSON com os campos do tipo.' },
+      respostasChecklist: { type: 'string', example: '{"aprovacao_gestor":true,"contrato_anterior":false}' },
+      dataLimite: { type: 'string', format: 'date', description: 'Obrigatória para revisão com fornecedor.' },
+      anexos: { type: 'array', items: { type: 'string', format: 'binary' }, maxItems: MAX_ANEXOS },
+    },
+  } })
+  @ApiCreatedResponse({ type: SolicitacaoDetalheDto })
+  @ApiBadRequestResponse({ description: 'Formulário, checklist ou anexos obrigatórios inválidos.' })
+  @ApiResponse({ status: 413, description: 'Arquivo acima do limite de 5 MiB.' })
+  @ApiResponse({ status: 415, description: 'Formato de anexo incompatível.' })
+  abrir(
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+    @Body() dto: AbrirSolicitacaoDto,
+    @UploadedFiles() arquivos: ArquivoRecebido[] = [],
+  ) {
+    return this.solicitacoes.abrir(usuario, dto, arquivos);
+  }
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Listar os próprios pedidos' })
+  @ApiOkResponse({ type: [SolicitacaoResumoDto] })
+  listar(@UsuarioAtual() usuario: UsuarioAutenticado) {
+    return this.solicitacoes.listar(usuario);
+  }
+
+  @Get(':id')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Consultar um pedido próprio' })
+  @ApiOkResponse({ type: SolicitacaoDetalheDto })
+  @ApiNotFoundResponse({ description: 'Pedido não encontrado no escopo da conta.' })
+  detalhar(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
+    return this.solicitacoes.detalhar(usuario, id);
+  }
+
+  @Get(':id/anexos/:anexoId')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiOperation({ summary: 'Baixar um anexo de pedido próprio' })
+  @ApiProduces('application/octet-stream')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  @ApiNotFoundResponse({ description: 'Anexo não encontrado no pedido da conta.' })
+  async baixarAnexo(
+    @UsuarioAtual() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+    @Param('anexoId') anexoId: string,
+  ) {
+    const anexo = await this.solicitacoes.baixarAnexo(usuario, id, anexoId);
+    const nome = encodeURIComponent(anexo.nomeArquivo).replace(/['()*]/g, (caractere) =>
+      `%${caractere.charCodeAt(0).toString(16)}`,
+    );
+    return new StreamableFile(anexo.conteudo, {
+      type: 'application/octet-stream',
+      length: anexo.tamanhoBytes,
+      disposition: `attachment; filename*=UTF-8''${nome}`,
+    });
+  }
+}

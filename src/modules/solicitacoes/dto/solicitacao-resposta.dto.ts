@@ -1,0 +1,76 @@
+import { ApiProperty } from '@nestjs/swagger';
+import {
+  AnexoSolicitacao,
+  RespostaChecklist,
+  SolicitacaoDetalhe,
+  SolicitacaoResumo,
+  StatusSolicitacao,
+} from '../solicitacoes.entity';
+
+class AnexoSolicitacaoDto implements AnexoSolicitacao {
+  @ApiProperty({ example: '1' })
+  id!: string;
+
+  @ApiProperty({ example: 'minuta.pdf' })
+  nomeArquivo!: string;
+
+  @ApiProperty({ example: 'application/pdf' })
+  tipoMidia!: string;
+
+  @ApiProperty({ example: 2048 })
+  tamanhoBytes!: number;
+}
+
+class RespostaChecklistDto implements RespostaChecklist {
+  @ApiProperty({ example: 'contrato_anterior' })
+  codigo!: string;
+
+  @ApiProperty({ example: 'Já existe contrato anterior com este fornecedor?' })
+  texto!: string;
+
+  @ApiProperty()
+  obrigatoria!: boolean;
+
+  @ApiProperty()
+  exigeConfirmacao!: boolean;
+
+  @ApiProperty({ example: false })
+  resposta!: boolean;
+}
+
+export class SolicitacaoResumoDto implements SolicitacaoResumo {
+  @ApiProperty({ example: '1' })
+  id!: string;
+
+  @ApiProperty({ example: '1' })
+  tipoDemandaId!: string;
+
+  @ApiProperty({ example: 'Revisão de contrato com fornecedor' })
+  tipoDemandaNome!: string;
+
+  @ApiProperty({ enum: StatusSolicitacao, example: StatusSolicitacao.Recebida })
+  status!: StatusSolicitacao;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  dataLimite!: string | null;
+
+  @ApiProperty()
+  criadaEm!: Date;
+}
+
+export class SolicitacaoDetalheDto extends SolicitacaoResumoDto implements SolicitacaoDetalhe {
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  dadosFormulario!: Record<string, string>;
+
+  @ApiProperty({ type: [RespostaChecklistDto] })
+  respostasChecklist!: RespostaChecklistDto[];
+
+  @ApiProperty({ type: String, nullable: true })
+  pendencia!: string | null;
+
+  @ApiProperty()
+  atualizadaEm!: Date;
+
+  @ApiProperty({ type: [AnexoSolicitacaoDto] })
+  anexos!: AnexoSolicitacaoDto[];
+}

@@ -4,10 +4,11 @@ import { AppService } from './app.service';
 import { DatabaseModule } from './database/database.module';
 import { DatabaseRepository } from './database/database.repository';
 import { AuthModule } from './modules/auth/auth.module';
+import { SolicitacoesModule } from './modules/solicitacoes/solicitacoes.module';
 import { TiposDemandaModule } from './modules/tipos-demanda/tipos-demanda.module';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, TiposDemandaModule],
+  imports: [DatabaseModule, AuthModule, TiposDemandaModule, SolicitacoesModule],
   controllers: [AppController],
   providers: [AppService, DatabaseRepository],
 })

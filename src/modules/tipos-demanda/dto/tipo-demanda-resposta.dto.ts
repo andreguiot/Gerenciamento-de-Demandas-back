@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { CampoFormulario, FormularioTipoDemanda, TipoCampo } from '../formularios';
 import type { PerguntaChecklist, TipoDemandaCatalogo } from '../tipos-demanda.entity';
 
 class PerguntaChecklistDto implements PerguntaChecklist {
@@ -15,6 +16,31 @@ class PerguntaChecklistDto implements PerguntaChecklist {
   exigeConfirmacao!: boolean;
 }
 
+class CampoFormularioDto implements CampoFormulario {
+  @ApiProperty({ example: 'razao_social' })
+  codigo!: string;
+
+  @ApiProperty({ example: 'Razão social' })
+  rotulo!: string;
+
+  @ApiProperty({ enum: ['texto', 'cnpj', 'valor', 'data'] })
+  tipo!: TipoCampo;
+
+  @ApiPropertyOptional({ example: 200 })
+  tamanhoMaximo?: number;
+}
+
+class FormularioTipoDemandaDto implements FormularioTipoDemanda {
+  @ApiProperty({ type: [CampoFormularioDto] })
+  campos!: CampoFormularioDto[];
+
+  @ApiProperty()
+  dataLimiteObrigatoria!: boolean;
+
+  @ApiProperty()
+  anexoObrigatorio!: boolean;
+}
+
 export class TipoDemandaRespostaDto implements TipoDemandaCatalogo {
   @ApiProperty({ example: '1' })
   id!: string;
@@ -24,4 +50,7 @@ export class TipoDemandaRespostaDto implements TipoDemandaCatalogo {
 
   @ApiProperty({ type: [PerguntaChecklistDto] })
   checklist!: PerguntaChecklistDto[];
+
+  @ApiProperty({ type: FormularioTipoDemandaDto, nullable: true })
+  formulario!: FormularioTipoDemandaDto | null;
 }

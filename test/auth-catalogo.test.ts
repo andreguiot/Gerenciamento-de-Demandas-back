@@ -73,7 +73,7 @@ test('login e catálogo aplicam as permissões vigentes do solicitante', async (
     assert.equal((await consultarCatalogo('token-invalido')).status, 401);
     const respostaCatalogo = await consultarCatalogo(sessao.accessToken);
     assert.equal(respostaCatalogo.status, 200);
-    assert.deepEqual(await respostaCatalogo.json(), [tipo]);
+    assert.deepEqual(await respostaCatalogo.json(), [{ ...tipo, formulario: null }]);
     assert.equal(catalogo.mock.callCount(), 1);
     assert.deepEqual(catalogo.mock.calls[0].arguments, ['2']);
   });

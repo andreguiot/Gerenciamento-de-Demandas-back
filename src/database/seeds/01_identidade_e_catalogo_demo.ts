@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { Papel } from '../../modules/auth/auth.entity';
 import { gerarHashSenha } from '../../modules/auth/password';
+import { TIPO_CONTRATO_CLIENTE, TIPO_REVISAO_FORNECEDOR } from '../../modules/tipos-demanda/formularios';
 import type { PerguntaChecklist } from '../../modules/tipos-demanda/tipos-demanda.entity';
 
 const escopos = {
@@ -49,7 +50,7 @@ const tipos: {
   checklist: PerguntaChecklist[];
 }[] = [
   {
-    nome: 'Revisão de contrato com fornecedor',
+    nome: TIPO_REVISAO_FORNECEDOR,
     escoposAutorizados: ['RH', 'FINANCEIRO', 'JURIDICO'],
     checklist: [
       {
@@ -67,7 +68,7 @@ const tipos: {
     ],
   },
   {
-    nome: 'Contrato com cliente',
+    nome: TIPO_CONTRATO_CLIENTE,
     escoposAutorizados: ['FINANCEIRO'],
     checklist: [
       {

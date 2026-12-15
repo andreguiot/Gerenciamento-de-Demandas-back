@@ -9,5 +9,6 @@ import { TiposDemandaService } from './tipos-demanda.service';
   imports: [AuthModule, DatabaseModule],
   controllers: [TiposDemandaController],
   providers: [TiposDemandaService, TiposDemandaRepository],
+  exports: [TiposDemandaRepository],
 })
 export class TiposDemandaModule {}

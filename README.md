@@ -33,6 +33,12 @@ Use a senha definida em `DEMO_SEED_PASSWORD` para fazer o primeiro login nessas 
 | `financeiro@gmail.com` | Solicitante no Financeiro | Revisão de contrato com fornecedor e Contrato com cliente |
 | `juridico@gmail.com` | Atendente no Jurídico | — |
 | `juridico.duplo@example.com` | Solicitante e Atendente no Jurídico | Revisão de contrato com fornecedor |
+| `compliance.teste@example.com` | Solicitante em Compliance | — |
+| `comercial.teste@example.com` | Solicitante no Comercial | — |
+| `operacoes.teste@example.com` | Solicitante em Operações | — |
+| `empresa.teste@example.com` | Solicitante na Empresa de teste | — |
+
+As quatro contas adicionais permitem testar o login por escopo. Elas entram pelo formulário comum e não têm tipos de demanda habilitados no seed.
 
 Reaplicar o seed preserva registros existentes, incluindo senhas e vínculos revogados. As permissões da tabela são dados de exemplo para demonstrar tipos compartilhados e exclusivos por escopo.
 

@@ -8,6 +8,10 @@ const escopos = {
   RH: { tipo: 'RH', nome: 'RH' },
   FINANCEIRO: { tipo: 'FINANCEIRO', nome: 'Financeiro' },
   JURIDICO: { tipo: 'JURIDICO', nome: 'Jurídico' },
+  COMPLIANCE: { tipo: 'COMPLIANCE', nome: 'Compliance' },
+  COMERCIAL: { tipo: 'COMERCIAL', nome: 'Comercial' },
+  OPERACOES: { tipo: 'OPERACOES', nome: 'Operações' },
+  EMPRESA: { tipo: 'EMPRESA', nome: 'Empresa de teste' },
 } as const;
 
 type EscopoDemo = keyof typeof escopos;
@@ -41,6 +45,30 @@ const contas: {
     email: 'juridico.duplo@example.com',
     escopo: 'JURIDICO',
     papeis: [Papel.Solicitante, Papel.AtendenteJuridico],
+  },
+  {
+    nome: 'Solicitante de teste · Compliance',
+    email: 'compliance.teste@example.com',
+    escopo: 'COMPLIANCE',
+    papeis: [Papel.Solicitante],
+  },
+  {
+    nome: 'Solicitante de teste · Comercial',
+    email: 'comercial.teste@example.com',
+    escopo: 'COMERCIAL',
+    papeis: [Papel.Solicitante],
+  },
+  {
+    nome: 'Solicitante de teste · Operações',
+    email: 'operacoes.teste@example.com',
+    escopo: 'OPERACOES',
+    papeis: [Papel.Solicitante],
+  },
+  {
+    nome: 'Solicitante de teste · Empresa de teste',
+    email: 'empresa.teste@example.com',
+    escopo: 'EMPRESA',
+    papeis: [Papel.Solicitante],
   },
 ];
 

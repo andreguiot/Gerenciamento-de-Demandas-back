@@ -44,7 +44,7 @@ Uma sessão inválida recebe HTTP 401. Uma conta sem exatamente um vínculo ativ
 
 ## Abertura e acompanhamento
 
-Configure os anexos conforme a seção abaixo e rode `pnpm db:migrate`. No Swagger, faça login e use **Authorize** antes de chamar as rotas.
+Rode `pnpm db:migrate`. No Swagger, faça login e use **Authorize** antes de chamar as rotas.
 
 | Rota | Operação |
 | --- | --- |
@@ -74,10 +74,16 @@ Para **Contrato com cliente**, envie `nome_cliente`, `tipo_servico_contratado`, 
 
 O servidor usa o usuário e o escopo da sessão para registrar e consultar os pedidos. A consulta de um pedido ou anexo alheio retorna HTTP 404.
 
+### Anexos em desenvolvimento local
+
+Use `ANEXOS_STORAGE=local` e o PostgreSQL do Docker Compose indicado no `.env.example`. A API cria a pasta privada `.uploads` no primeiro envio. Para usar outro diretório, configure `ANEXOS_LOCAL_DIR`; mantenha-o fora de pastas servidas publicamente. O fluxo completo pode ser testado sem credenciais do Supabase.
+
+Mantenha um banco separado para cada ambiente. Trocar o modo de armazenamento muda onde a API procura as chaves, sem copiar os arquivos entre os ambientes.
+
 ### Anexos no Supabase Storage
 
 1. No projeto Supabase, crie um bucket privado, por exemplo `alocc-anexos`. Use um bucket distinto para cada ambiente.
-2. No `.env` da API, preencha `SUPABASE_URL` com a URL do projeto, `SUPABASE_STORAGE_BUCKET` com o nome do bucket e `SUPABASE_SECRET_KEY` com uma chave secreta do servidor (ou a chave legada `service_role`). Mantenha essa chave no backend.
+2. Configure `ANEXOS_STORAGE=supabase`. Preencha `SUPABASE_URL` com a URL do projeto, `SUPABASE_STORAGE_BUCKET` com o nome do bucket e `SUPABASE_SECRET_KEY` com uma chave secreta do servidor (ou a chave legada `service_role`). Mantenha essa chave no backend.
 3. Pare a versão anterior da API antes de aplicar a migration. Caso existam anexos gravados no PostgreSQL, ela copia os arquivos para o bucket antes de remover a coluna de binários. Uma falha preserva os registros no banco e permite repetir a migration com o mesmo bucket. Ao reverter a migration, os arquivos voltam ao PostgreSQL e as cópias no bucket são preservadas.
 
 O PostgreSQL guarda a chave em `caminho_armazenamento` e os metadados. A API envia e baixa os arquivos usando o bucket privado e valida a propriedade do pedido antes de acessar o Storage. Se a abertura falhar depois de um upload, a API tenta remover objetos que não ficaram referenciados. Se a limpeza falhar, as chaves ficam no log para conferência com o banco.

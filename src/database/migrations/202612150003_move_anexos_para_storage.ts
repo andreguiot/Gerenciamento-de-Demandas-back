@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
-import { SupabaseStorage } from '../../common/storage/supabase-storage';
+import { abrirArmazenamentoAnexos, type ArmazenamentoAnexos } from '../../common/storage/armazenamento-anexos';
 
 export async function up(knex: Knex): Promise<void> {
   await knex.schema.alterTable('anexo', (table) => {
@@ -8,7 +8,7 @@ export async function up(knex: Knex): Promise<void> {
     table.integer('tamanho_bytes');
   });
 
-  let storage: SupabaseStorage | undefined;
+  let storage: ArmazenamentoAnexos | undefined;
   let ultimoId = '0';
   while (true) {
     const anexo = await knex('anexo').where('id', '>', ultimoId).orderBy('id').first<{
@@ -20,7 +20,7 @@ export async function up(knex: Knex): Promise<void> {
       break;
     }
 
-    storage ??= await SupabaseStorage.abrirBucketPrivado();
+    storage ??= await abrirArmazenamentoAnexos();
     const hash = createHash('sha256').update(anexo.conteudo).digest('hex');
     const chave = `solicitacoes/legado/${anexo.id}-${hash}`;
     // Uma tentativa interrompida pode ter enviado o mesmo arquivo antes do rollback do banco.
@@ -45,7 +45,7 @@ export async function down(knex: Knex): Promise<void> {
     table.binary('conteudo');
   });
 
-  let storage: SupabaseStorage | undefined;
+  let storage: ArmazenamentoAnexos | undefined;
   let ultimoId = '0';
   while (true) {
     const anexo = await knex('anexo').where('id', '>', ultimoId).orderBy('id').first<{
@@ -57,7 +57,7 @@ export async function down(knex: Knex): Promise<void> {
       break;
     }
 
-    storage ??= await SupabaseStorage.abrirBucketPrivado();
+    storage ??= await abrirArmazenamentoAnexos();
     const conteudo = await storage.baixar(anexo.caminho_armazenamento);
     if (conteudo.length !== anexo.tamanho_bytes) {
       throw new Error(`O tamanho do anexo ${anexo.id} diverge do registro no banco.`);

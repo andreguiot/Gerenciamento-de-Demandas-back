@@ -2,7 +2,7 @@ import {
   BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { SupabaseStorage } from '../../common/storage/supabase-storage';
+import { abrirArmazenamentoAnexos, type ArmazenamentoAnexos } from '../../common/storage/armazenamento-anexos';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { obterEscopoSolicitante } from '../auth/escopo-solicitante';
 import { formulariosPorTipo } from '../tipos-demanda/formularios';
@@ -27,7 +27,7 @@ export class SolicitacoesService {
     const tipoDemandaId = validarId(dto.tipoDemandaId);
 
     const chavesTentadas: string[] = [];
-    let storage: SupabaseStorage | undefined;
+    let storage: ArmazenamentoAnexos | undefined;
     try {
       return await this.solicitacoes.emTransacao(async (trx) => {
         const tipo = await this.tiposDemanda.buscarAtivoPorEscopo(trx, tipoDemandaId, dono.escopoId);
@@ -44,7 +44,7 @@ export class SolicitacoesService {
         const respostasChecklist = validarChecklist(tipo.checklist, dto.respostasChecklist);
         const anexos = validarAnexos(arquivos, formulario.anexoObrigatorio);
         if (anexos.length > 0) {
-          storage = await this.acessarStorage(() => SupabaseStorage.abrirBucketPrivado());
+          storage = await this.acessarStorage(abrirArmazenamentoAnexos);
         }
 
         const armazenados = storage ? await this.enviarAnexos(storage, anexos, chavesTentadas) : [];
@@ -90,7 +90,7 @@ export class SolicitacoesService {
 
     const { caminhoArmazenamento, ...metadados } = anexo;
     const conteudo = await this.acessarStorage(async () => {
-      const storage = await SupabaseStorage.abrirBucketPrivado();
+      const storage = await abrirArmazenamentoAnexos();
       const arquivo = await storage.baixar(caminhoArmazenamento);
       if (arquivo.length !== anexo.tamanhoBytes) {
         throw new Error('O tamanho do anexo diverge do registro no banco.');
@@ -101,7 +101,7 @@ export class SolicitacoesService {
     return { ...metadados, conteudo };
   }
 
-  private async enviarAnexos(storage: SupabaseStorage, anexos: NovoAnexo[], chaves: string[]) {
+  private async enviarAnexos(storage: ArmazenamentoAnexos, anexos: NovoAnexo[], chaves: string[]) {
     const armazenados: NovoAnexoArmazenado[] = [];
     for (const { nomeArquivo, tipoMidia, conteudo } of anexos) {
       const caminhoArmazenamento = `solicitacoes/${randomUUID()}`;
@@ -112,7 +112,7 @@ export class SolicitacoesService {
     return armazenados;
   }
 
-  private async limparAnexosSemRegistro(storage: SupabaseStorage, chaves: string[]) {
+  private async limparAnexosSemRegistro(storage: ArmazenamentoAnexos, chaves: string[]) {
     try {
       // Confirma a ausência do registro antes da remoção, inclusive se o commit perdeu a conexão.
       const registradas = new Set(await this.solicitacoes.listarChavesRegistradas(chaves));
@@ -126,7 +126,7 @@ export class SolicitacoesService {
     try {
       return await operacao();
     } catch (erro) {
-      this.logger.warn(erro instanceof Error ? erro.message : 'Falha no Supabase Storage.');
+      this.logger.warn(erro instanceof Error ? erro.message : 'Falha no armazenamento de anexos.');
       throw new ServiceUnavailableException('Armazenamento de anexos indisponível.');
     }
   }

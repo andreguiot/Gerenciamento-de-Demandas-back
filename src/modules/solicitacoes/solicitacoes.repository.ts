@@ -1,13 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { KNEX } from '../../database/database.module';
-import type {
-  AnexoSolicitacao,
-  AnexoArmazenado,
-  NovoAnexoArmazenado,
-  RespostaChecklist,
-  SolicitacaoDetalhe,
-  SolicitacaoResumo,
+import {
+  type AnexoSolicitacao,
+  type AnexoArmazenado,
+  type NovoAnexoArmazenado,
+  type RespostaChecklist,
+  type SolicitacaoDetalhe,
+  type SolicitacaoResumo,
+  StatusSolicitacao,
 } from './solicitacoes.entity';
 
 interface DonoSolicitacao {
@@ -60,6 +61,19 @@ export class SolicitacoesRepository {
       .orderBy([{ column: 's.criada_em', order: 'desc' }, { column: 's.id', order: 'desc' }]);
   }
 
+  async cancelar(trx: Knex.Transaction, dono: DonoSolicitacao, id: string, statusEmAberto: StatusSolicitacao[]) {
+    const agora = trx.fn.now();
+    await trx('solicitacao as s')
+      .where(this.filtroDono(dono))
+      .where('s.id', id)
+      .whereIn('s.status', statusEmAberto)
+      .update({
+        status: StatusSolicitacao.CanceladaPeloSolicitante,
+        cancelada_em: agora,
+        atualizada_em: agora,
+      });
+  }
+
   async detalhar(
     dono: DonoSolicitacao,
     id: string,
@@ -72,6 +86,7 @@ export class SolicitacoesRepository {
         respostasChecklist: 's.respostas_checklist',
         pendencia: 's.pendencia',
         atualizadaEm: 's.atualizada_em',
+        canceladaEm: 's.cancelada_em',
       });
 
     if (!solicitacao) {
@@ -88,8 +103,7 @@ export class SolicitacoesRepository {
     return this.database('anexo as a')
       .join('solicitacao as s', 's.id', 'a.solicitacao_id')
       .where({
-        's.solicitante_id': dono.usuarioId,
-        's.escopo_id': dono.escopoId,
+        ...this.filtroDono(dono),
         's.id': solicitacaoId,
         'a.id': anexoId,
       })
@@ -104,7 +118,7 @@ export class SolicitacoesRepository {
   private consultaProprias(banco: Knex, dono: DonoSolicitacao) {
     return banco('solicitacao as s')
       .join('tipo_demanda as t', 't.id', 's.tipo_demanda_id')
-      .where({ 's.solicitante_id': dono.usuarioId, 's.escopo_id': dono.escopoId })
+      .where(this.filtroDono(dono))
       .select<SolicitacaoResumo[]>(
         's.id',
         's.tipo_demanda_id as tipoDemandaId',
@@ -113,6 +127,10 @@ export class SolicitacoesRepository {
         banco.raw(`to_char(s.data_limite, 'YYYY-MM-DD') as "dataLimite"`),
         's.criada_em as criadaEm',
       );
+  }
+
+  private filtroDono(dono: DonoSolicitacao) {
+    return { 's.solicitante_id': dono.usuarioId, 's.escopo_id': dono.escopoId };
   }
 
   private colunasAnexo() {

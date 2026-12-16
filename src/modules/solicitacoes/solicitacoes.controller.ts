@@ -1,9 +1,9 @@
 import {
-  Body, Controller, Get, Header, Param, Post, StreamableFile, UploadedFiles, UseGuards, UseInterceptors,
+  Body, Controller, Get, Header, Param, Patch, Post, StreamableFile, UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
-  ApiBadRequestResponse, ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse,
+  ApiBadRequestResponse, ApiBearerAuth, ApiBody, ApiConflictResponse, ApiConsumes, ApiCreatedResponse,
   ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces,
   ApiResponse, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -70,6 +70,21 @@ export class SolicitacoesController {
   @ApiNotFoundResponse({ description: 'Pedido não encontrado no escopo da conta.' })
   detalhar(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
     return this.solicitacoes.detalhar(usuario, id);
+  }
+
+  @Patch(':id/cancelamento')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Cancelar um pedido próprio em aberto' })
+  @ApiOkResponse({
+    type: SolicitacaoDetalheDto,
+    description: 'Pedido cancelado. Repetir a operação preserva a data original.',
+  })
+  @ApiBadRequestResponse({ description: 'Identificador do pedido inválido.' })
+  @ApiForbiddenResponse({ description: 'A conta precisa de um vínculo ativo de Solicitante em um único escopo.' })
+  @ApiNotFoundResponse({ description: 'Pedido não encontrado no escopo da conta.' })
+  @ApiConflictResponse({ description: 'O pedido já foi concluído.' })
+  cancelar(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
+    return this.solicitacoes.cancelar(usuario, id);
   }
 
   @Get(':id/anexos/:anexoId')

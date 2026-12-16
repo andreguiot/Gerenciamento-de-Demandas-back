@@ -1,5 +1,6 @@
 import {
-  BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException,
+  BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { abrirArmazenamentoAnexos, type ArmazenamentoAnexos } from '../../common/storage/armazenamento-anexos';
@@ -9,9 +10,16 @@ import { formulariosPorTipo } from '../tipos-demanda/formularios';
 import { TiposDemandaRepository } from '../tipos-demanda/tipos-demanda.repository';
 import { ArquivoRecebido, validarAnexos } from './anexos-abertura';
 import type { AbrirSolicitacaoDto } from './dto/abrir-solicitacao.dto';
-import type { NovoAnexo, NovoAnexoArmazenado } from './solicitacoes.entity';
+import { type NovoAnexo, type NovoAnexoArmazenado, StatusSolicitacao } from './solicitacoes.entity';
 import { SolicitacoesRepository } from './solicitacoes.repository';
 import { validarChecklist, validarFormulario, validarId } from './validar-abertura';
+
+const STATUS_EM_ABERTO = [
+  StatusSolicitacao.Recebida,
+  StatusSolicitacao.EmAnalise,
+  StatusSolicitacao.AguardandoSolicitante,
+  StatusSolicitacao.AguardandoOutraArea,
+];
 
 @Injectable()
 export class SolicitacoesService {
@@ -78,6 +86,23 @@ export class SolicitacoesService {
     }
 
     return solicitacao;
+  }
+
+  cancelar(usuario: UsuarioAutenticado, id: string) {
+    const dono = this.donoDaSolicitacao(usuario);
+    const solicitacaoId = validarId(id);
+
+    return this.solicitacoes.emTransacao(async (trx) => {
+      await this.solicitacoes.cancelar(trx, dono, solicitacaoId, STATUS_EM_ABERTO);
+      const solicitacao = await this.solicitacoes.detalhar(dono, solicitacaoId, trx);
+      if (!solicitacao) {
+        throw new NotFoundException('Solicitação não encontrada.');
+      }
+      if (solicitacao.status !== StatusSolicitacao.CanceladaPeloSolicitante) {
+        throw new ConflictException('Somente solicitações em aberto podem ser canceladas.');
+      }
+      return solicitacao;
+    });
   }
 
   async baixarAnexo(usuario: UsuarioAutenticado, solicitacaoId: string, anexoId: string) {

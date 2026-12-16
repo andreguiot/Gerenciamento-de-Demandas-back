@@ -46,5 +46,6 @@ export interface SolicitacaoDetalhe extends SolicitacaoResumo {
   respostasChecklist: RespostaChecklist[];
   pendencia: string | null;
   atualizadaEm: Date;
+  canceladaEm: Date | null;
   anexos: AnexoSolicitacao[];
 }

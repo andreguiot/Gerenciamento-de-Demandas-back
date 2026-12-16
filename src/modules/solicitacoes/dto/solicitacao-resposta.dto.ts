@@ -71,6 +71,9 @@ export class SolicitacaoDetalheDto extends SolicitacaoResumoDto implements Solic
   @ApiProperty()
   atualizadaEm!: Date;
 
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  canceladaEm!: Date | null;
+
   @ApiProperty({ type: [AnexoSolicitacaoDto] })
   anexos!: AnexoSolicitacaoDto[];
 }

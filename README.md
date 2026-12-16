@@ -51,6 +51,7 @@ Rode `pnpm db:migrate`. No Swagger, faça login e use **Authorize** antes de cha
 | `POST /solicitacoes` | Abre uma demanda como `RECEBIDA` e retorna seu detalhe. |
 | `GET /solicitacoes` | Lista os próprios pedidos do mais recente para o mais antigo. |
 | `GET /solicitacoes/:id` | Mostra formulário, checklist, status e metadados dos anexos do próprio pedido. |
+| `PATCH /solicitacoes/:id/cancelamento` | Cancela um pedido próprio em aberto e retorna seu detalhe. |
 | `GET /solicitacoes/:id/anexos/:anexoId` | Baixa um anexo do próprio pedido. |
 
 No `POST`, use `multipart/form-data` com `tipoDemandaId` do catálogo, `dadosFormulario` e `respostasChecklist` como objetos JSON serializados. Envie `dataLimite` no formato `AAAA-MM-DD` quando aplicável e use o campo `anexos` para até três arquivos PDF ou DOCX de até 5 MiB cada.
@@ -73,6 +74,8 @@ Com o checklist do seed, envie `{"aprovacao_gestor":true,"contrato_anterior":fal
 Para **Contrato com cliente**, envie `nome_cliente`, `tipo_servico_contratado`, `condicoes_comerciais` e `assessor_responsavel`. O checklist do seed exige `{"condicoes_aprovadas":true}`. Anexo e prazo são opcionais.
 
 O servidor usa o usuário e o escopo da sessão para registrar e consultar os pedidos. A consulta de um pedido ou anexo alheio retorna HTTP 404.
+
+Para cancelar, envie o `PATCH` com o ID do pedido e sem corpo. A API retorna HTTP 200 com o status `CANCELADA_PELO_SOLICITANTE` e a data `canceladaEm`. O pedido continua em **Meus pedidos**, com formulário, checklist e anexos disponíveis. Repetir o cancelamento retorna a data original. Um pedido concluído retorna HTTP 409 e um pedido fora da autoria ou do escopo da sessão retorna HTTP 404.
 
 ### Anexos em desenvolvimento local
 

@@ -57,8 +57,18 @@ export interface SolicitacaoDetalhe extends SolicitacaoResumo {
   anexos: AnexoSolicitacao[];
 }
 
+export interface DependenciaOutraArea {
+  id: string;
+  area: string;
+  pendencia: string;
+  resposta: string | null;
+  registradaEm: Date;
+  resolvidaEm: Date | null;
+}
+
 export interface SolicitacaoDetalheJuridico extends SolicitacaoDetalhe {
   solicitanteNome: string;
   escopoId: string;
   escopoNome: string;
+  dependencias: DependenciaOutraArea[];
 }

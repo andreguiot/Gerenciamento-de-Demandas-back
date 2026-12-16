@@ -1,6 +1,6 @@
-import { Controller, Get, Header, Param, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import {
-  ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiForbiddenResponse, ApiNotFoundResponse,
+  ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse,
   ApiOkResponse, ApiOperation,
   ApiProduces, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -8,6 +8,7 @@ import { UsuarioAtual } from '../../common/decorators/usuario-atual.decorator';
 import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { AndamentoJuridicoService } from './andamento-juridico.service';
+import { RegistrarDependenciaDto, ResolverDependenciaDto } from './dto/dependencia-outra-area.dto';
 import { SolicitacaoDetalheJuridicoDto } from './dto/solicitacao-resposta.dto';
 import { respostaAnexo } from './resposta-anexo';
 import { SolicitacoesService } from './solicitacoes.service';
@@ -42,6 +43,31 @@ export class AndamentoJuridicoController {
   @ApiConflictResponse({ description: 'O status da solicitação impede o início da análise.' })
   iniciarAnalise(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
     return this.andamento.iniciarAnalise(usuario, id);
+  }
+
+  @Post(':id/dependencias')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Registrar uma pendência de outra área' })
+  @ApiCreatedResponse({ type: SolicitacaoDetalheJuridicoDto })
+  @ApiNotFoundResponse({ description: 'Solicitação não encontrada.' })
+  @ApiConflictResponse({ description: 'A solicitação precisa estar em análise.' })
+  registrarDependencia(
+    @UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string, @Body() dto: RegistrarDependenciaDto,
+  ) {
+    return this.andamento.registrarDependencia(usuario, id, dto);
+  }
+
+  @Patch(':id/dependencias/:dependenciaId/resolucao')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Registrar a resposta da outra área e retomar a análise' })
+  @ApiOkResponse({ type: SolicitacaoDetalheJuridicoDto })
+  @ApiNotFoundResponse({ description: 'Solicitação ou dependência aberta não encontrada.' })
+  @ApiConflictResponse({ description: 'A solicitação precisa estar aguardando outra área.' })
+  resolverDependencia(
+    @UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string,
+    @Param('dependenciaId') dependenciaId: string, @Body() dto: ResolverDependenciaDto,
+  ) {
+    return this.andamento.resolverDependencia(usuario, id, dependenciaId, dto);
   }
 
   @Get(':id/anexos/:anexoId')

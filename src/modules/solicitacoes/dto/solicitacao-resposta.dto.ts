@@ -7,6 +7,7 @@ import {
   SolicitacaoResumo,
   StatusSolicitacao,
 } from '../solicitacoes.entity';
+import { DependenciaOutraAreaDto } from './dependencia-outra-area.dto';
 
 class AnexoSolicitacaoDto implements AnexoSolicitacao {
   @ApiProperty({ example: '1' })
@@ -88,4 +89,7 @@ export class SolicitacaoDetalheJuridicoDto extends SolicitacaoDetalheDto impleme
 
   @ApiProperty({ example: 'Financeiro' })
   escopoNome!: string;
+
+  @ApiProperty({ type: [DependenciaOutraAreaDto] })
+  dependencias!: DependenciaOutraAreaDto[];
 }

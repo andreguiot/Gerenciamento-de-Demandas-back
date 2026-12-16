@@ -37,8 +37,8 @@ const COLUNAS_DETALHE = {
 export class SolicitacoesRepository {
   constructor(@Inject(KNEX) private readonly database: Knex) {}
 
-  emTransacao<T>(operacao: (trx: Knex.Transaction) => Promise<T>): Promise<T> {
-    return this.database.transaction(operacao);
+  emTransacao<T>(operacao: (trx: Knex.Transaction) => Promise<T>, config?: Knex.TransactionConfig): Promise<T> {
+    return this.database.transaction(operacao, config);
   }
 
   async registrar(trx: Knex.Transaction, nova: NovaSolicitacao): Promise<string> {
@@ -89,7 +89,8 @@ export class SolicitacoesRepository {
   }
 
   async atualizarAndamento(trx: Knex.Transaction, id: string, status: StatusSolicitacao, pendencia: string | null) {
-    await trx('solicitacao').where({ id }).update({ status, pendencia, atualizada_em: trx.fn.now() });
+    await trx('solicitacao').where({ id })
+      .update({ status, pendencia, atualizada_em: trx.raw('statement_timestamp()') });
   }
 
   async detalhar(
@@ -103,12 +104,12 @@ export class SolicitacoesRepository {
     return this.carregarAnexos(banco, solicitacao);
   }
 
-  async detalharParaJuridico(id: string, banco: Knex = this.database): Promise<SolicitacaoDetalheJuridico | undefined> {
+  async detalharParaJuridico(id: string, banco: Knex) {
     const solicitacao = await this.consultaSolicitacoes(banco)
       .join('usuario as u', 'u.id', 's.solicitante_id')
       .join('escopo as e', 'e.id', 's.escopo_id')
       .where('s.id', id)
-      .first<Omit<SolicitacaoDetalheJuridico, 'anexos'> | undefined>({
+      .first<Omit<SolicitacaoDetalheJuridico, 'anexos' | 'dependencias'> | undefined>({
         ...COLUNAS_DETALHE, solicitanteNome: 'u.nome', escopoId: 'e.id', escopoNome: 'e.nome',
       });
     return this.carregarAnexos(banco, solicitacao);

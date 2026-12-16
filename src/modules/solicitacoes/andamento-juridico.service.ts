@@ -2,17 +2,25 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import type { Knex } from 'knex';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { exigirAtendenteJuridico } from '../auth/exigir-atendente-juridico';
-import { StatusSolicitacao } from './solicitacoes.entity';
+import { AndamentoJuridicoRepository } from './andamento-juridico.repository';
+import type { RegistrarDependenciaDto, ResolverDependenciaDto } from './dto/dependencia-outra-area.dto';
+import { type SolicitacaoDetalheJuridico, StatusSolicitacao } from './solicitacoes.entity';
 import { SolicitacoesRepository } from './solicitacoes.repository';
 import { validarId } from './validar-abertura';
 
 @Injectable()
 export class AndamentoJuridicoService {
-  constructor(private readonly solicitacoes: SolicitacoesRepository) {}
+  constructor(
+    private readonly solicitacoes: SolicitacoesRepository,
+    private readonly repositorio: AndamentoJuridicoRepository,
+  ) {}
 
   detalhar(usuario: UsuarioAutenticado, id: string) {
     exigirAtendenteJuridico(usuario);
-    return this.carregarDetalhe(validarId(id));
+    const solicitacaoId = validarId(id);
+    return this.solicitacoes.emTransacao((trx) => this.carregarDetalhe(solicitacaoId, trx), {
+      isolationLevel: 'repeatable read', readOnly: true,
+    });
   }
 
   iniciarAnalise(usuario: UsuarioAutenticado, id: string) {
@@ -22,6 +30,32 @@ export class AndamentoJuridicoService {
       }
       if (status !== StatusSolicitacao.Recebida) {
         throw new ConflictException('Somente uma solicitação recebida pode iniciar a análise.');
+      }
+      await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.EmAnalise, null);
+    });
+  }
+
+  registrarDependencia(usuario: UsuarioAutenticado, id: string, dto: RegistrarDependenciaDto) {
+    return this.alterarAndamento(usuario, id, async (trx, solicitacaoId, status) => {
+      if (status !== StatusSolicitacao.EmAnalise) {
+        throw new ConflictException('Somente uma solicitação em análise pode aguardar outra área.');
+      }
+      await this.repositorio.registrarDependencia(trx, solicitacaoId, dto.area, dto.pendencia);
+      await this.solicitacoes.atualizarAndamento(
+        trx, solicitacaoId, StatusSolicitacao.AguardandoOutraArea, dto.pendencia,
+      );
+    });
+  }
+
+  resolverDependencia(usuario: UsuarioAutenticado, id: string, dependenciaId: string, dto: ResolverDependenciaDto) {
+    return this.alterarAndamento(usuario, id, async (trx, solicitacaoId, status) => {
+      const idDependencia = validarId(dependenciaId);
+      if (status !== StatusSolicitacao.AguardandoOutraArea) {
+        throw new ConflictException('A solicitação precisa estar aguardando outra área.');
+      }
+      const resolvida = await this.repositorio.resolverDependencia(trx, solicitacaoId, idDependencia, dto.resposta);
+      if (!resolvida) {
+        throw new NotFoundException('Dependência aberta não encontrada nesta solicitação.');
       }
       await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.EmAnalise, null);
     });
@@ -44,11 +78,12 @@ export class AndamentoJuridicoService {
     });
   }
 
-  private async carregarDetalhe(id: string, trx?: Knex.Transaction) {
+  private async carregarDetalhe(id: string, trx: Knex.Transaction): Promise<SolicitacaoDetalheJuridico> {
     const solicitacao = await this.solicitacoes.detalharParaJuridico(id, trx);
     if (!solicitacao) {
       throw new NotFoundException('Solicitação não encontrada.');
     }
-    return solicitacao;
+    const dependencias = await this.repositorio.listarDependencias(trx, id);
+    return { ...solicitacao, dependencias };
   }
 }

@@ -130,6 +130,18 @@ O autor envia `POST /solicitacoes/:id/complementos` como `multipart/form-data` c
 
 Os detalhes do solicitante e do Jurídico mostram as respostas no campo `complementos`, com os anexos de cada envio. Para baixar, use a rota de anexos do mesmo pedido. Ao reverter a migration, os arquivos dos complementos voltam a aparecer como anexos do pedido e os registros de resposta são removidos.
 
+## Conclusão jurídica
+
+Rode `pnpm db:migrate`. No Swagger, autorize uma conta de Atendente jurídico e use `PATCH /juridico/solicitacoes/:id/conclusao` em um pedido `EM_ANALISE`. Envie o campo JSON `respostaFinal` com até 4.000 caracteres.
+
+```json
+{
+  "respostaFinal": "Contrato revisado. A minuta está aprovada para assinatura."
+}
+```
+
+A API retorna HTTP 200 com o status `CONCLUIDA` e o objeto `atendimento`, que inclui a resposta final, o atendente e a data de conclusão. A demanda sai da fila ativa e permanece em **Meus pedidos**. Para conferir como solicitante, autorize a conta que abriu o pedido e consulte `GET /solicitacoes/:id`. Pedidos fora de análise, inclusive os já concluídos, retornam HTTP 409 na rota de conclusão.
+
 ## Comandos
 
 | Comando | Finalidade |

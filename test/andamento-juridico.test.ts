@@ -22,6 +22,7 @@ test('o Jurídico controla as transições entre recebimento, análise e espera 
   const trx = {} as Knex.Transaction;
   let status = StatusSolicitacao.Recebida;
   let pendencia: string | null = null;
+  let atendimento: { atendenteId: string; respostaFinal: string; concluidoEm: Date } | null = null;
 
   t.mock.method(AuthService.prototype, 'autenticarToken', async () => usuario);
   const transacao = t.mock.method(
@@ -29,7 +30,7 @@ test('o Jurídico controla as transições entre recebimento, análise e espera 
   );
   t.mock.method(SolicitacoesRepository.prototype, 'bloquearStatus', async () => ({ status }));
   t.mock.method(SolicitacoesRepository.prototype, 'detalharParaJuridico', async () =>
-    ({ id: '5', escopoId: '2', status, pendencia, anexos: [] }),
+    ({ id: '5', escopoId: '2', status, pendencia, anexos: [], atendimento }),
   );
   const atualizar = t.mock.method(
     SolicitacoesRepository.prototype, 'atualizarAndamento',
@@ -42,6 +43,12 @@ test('o Jurídico controla as transições entre recebimento, análise e espera 
   const registrar = t.mock.method(AndamentoJuridicoRepository.prototype, 'registrarDependencia', async () => {});
   const resolver = t.mock.method(AndamentoJuridicoRepository.prototype, 'resolverDependencia',
     async (_trx: Knex.Transaction, _solicitacaoId: string, id: string) => id === '6',
+  );
+  const registrarConclusao = t.mock.method(
+    AndamentoJuridicoRepository.prototype, 'registrarConclusao',
+    async (_trx: Knex.Transaction, _id: string, atendenteId: string, respostaFinal: string) => {
+      atendimento = { atendenteId, respostaFinal, concluidoEm: new Date('2026-12-16T12:00:00Z') };
+    },
   );
 
   const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
@@ -57,10 +64,12 @@ test('o Jurídico controla as transições entre recebimento, análise e espera 
     chamar('/dependencias', 'POST', { area, pendencia: ' Validar pagamento. ' });
   const resolverPendencia = (id: string) =>
     chamar(`/dependencias/${id}/resolucao`, 'PATCH', { resposta: ' Validado. ' });
+  const concluir = (respostaFinal: string) => chamar('/conclusao', 'PATCH', { respostaFinal });
 
   assert.equal((await fetch(url)).status, 401);
   assert.equal((await chamar('')).status, 403);
   assert.equal((await chamar('/analise', 'PATCH')).status, 403);
+  assert.equal((await concluir('Aprovado.')).status, 403);
   assert.equal(transacao.mock.callCount(), 0);
 
   usuario.atribuicoes = [solicitante, atendente];
@@ -77,6 +86,7 @@ test('o Jurídico controla as transições entre recebimento, análise e espera 
   assert.equal(status, StatusSolicitacao.AguardandoOutraArea);
   assert.equal(pendencia, 'Validar pagamento.');
   assert.equal((await abrirPendencia('RH')).status, 409);
+  assert.equal((await concluir('Aprovado.')).status, 409);
   assert.equal((await resolverPendencia('7')).status, 404);
   assert.equal(atualizar.mock.callCount(), 2);
   assert.equal((await resolverPendencia('6')).status, 200);
@@ -88,4 +98,18 @@ test('o Jurídico controla as transições entre recebimento, análise e espera 
   assert.equal((await chamar('/analise', 'PATCH')).status, 409);
   assert.equal((await resolverPendencia('6')).status, 409);
   assert.equal(atualizar.mock.callCount(), 3);
+  assert.equal((await concluir('Aprovado.')).status, 409);
+  assert.equal(registrarConclusao.mock.callCount(), 0);
+
+  status = StatusSolicitacao.EmAnalise;
+  assert.equal((await concluir('  ')).status, 400);
+  const concluida = await concluir(' Aprovado. ');
+  assert.equal(concluida.status, 200);
+  assert.deepEqual(registrarConclusao.mock.calls[0].arguments, [trx, '5', '1', 'Aprovado.']);
+  assert.deepEqual(atualizar.mock.calls[3].arguments, [trx, '5', StatusSolicitacao.Concluida, null]);
+  const resultado = await concluida.json();
+  assert.equal(resultado.status, StatusSolicitacao.Concluida);
+  assert.equal(resultado.atendimento.respostaFinal, 'Aprovado.');
+  assert.equal((await concluir('Atualização indevida.')).status, 409);
+  assert.equal(registrarConclusao.mock.callCount(), 1);
 });

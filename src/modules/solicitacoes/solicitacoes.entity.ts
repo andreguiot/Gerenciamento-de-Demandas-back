@@ -56,3 +56,9 @@ export interface SolicitacaoDetalhe extends SolicitacaoResumo {
   canceladaEm: Date | null;
   anexos: AnexoSolicitacao[];
 }
+
+export interface SolicitacaoDetalheJuridico extends SolicitacaoDetalhe {
+  solicitanteNome: string;
+  escopoId: string;
+  escopoNome: string;
+}

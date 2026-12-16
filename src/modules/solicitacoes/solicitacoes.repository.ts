@@ -7,6 +7,7 @@ import {
   type NovoAnexoArmazenado,
   type RespostaChecklist,
   type SolicitacaoDetalhe,
+  type SolicitacaoDetalheJuridico,
   type SolicitacaoResumo,
   StatusSolicitacao,
 } from './solicitacoes.entity';
@@ -23,6 +24,14 @@ interface NovaSolicitacao extends DonoSolicitacao {
   dataLimite?: string;
   anexos: NovoAnexoArmazenado[];
 }
+
+const COLUNAS_DETALHE = {
+  dadosFormulario: 's.dados_formulario',
+  respostasChecklist: 's.respostas_checklist',
+  pendencia: 's.pendencia',
+  atualizadaEm: 's.atualizada_em',
+  canceladaEm: 's.cancelada_em',
+};
 
 @Injectable()
 export class SolicitacoesRepository {
@@ -57,7 +66,7 @@ export class SolicitacoesRepository {
   }
 
   listar(dono: DonoSolicitacao): Promise<SolicitacaoResumo[]> {
-    return this.consultaProprias(this.database, dono)
+    return this.consultaSolicitacoes(this.database).where(this.filtroDono(dono))
       .orderBy([{ column: 's.criada_em', order: 'desc' }, { column: 's.id', order: 'desc' }]);
   }
 
@@ -79,46 +88,58 @@ export class SolicitacoesRepository {
     id: string,
     banco: Knex = this.database,
   ): Promise<SolicitacaoDetalhe | undefined> {
-    const solicitacao = await this.consultaProprias(banco, dono)
+    const solicitacao = await this.consultaSolicitacoes(banco).where(this.filtroDono(dono))
       .where('s.id', id)
-      .first<Omit<SolicitacaoDetalhe, 'anexos'> | undefined>({
-        dadosFormulario: 's.dados_formulario',
-        respostasChecklist: 's.respostas_checklist',
-        pendencia: 's.pendencia',
-        atualizadaEm: 's.atualizada_em',
-        canceladaEm: 's.cancelada_em',
-      });
+      .first<Omit<SolicitacaoDetalhe, 'anexos'> | undefined>(COLUNAS_DETALHE);
+    return this.carregarAnexos(banco, solicitacao);
+  }
 
+  async detalharParaJuridico(id: string, banco: Knex = this.database): Promise<SolicitacaoDetalheJuridico | undefined> {
+    const solicitacao = await this.consultaSolicitacoes(banco)
+      .join('usuario as u', 'u.id', 's.solicitante_id')
+      .join('escopo as e', 'e.id', 's.escopo_id')
+      .where('s.id', id)
+      .first<Omit<SolicitacaoDetalheJuridico, 'anexos'> | undefined>({
+        ...COLUNAS_DETALHE, solicitanteNome: 'u.nome', escopoId: 'e.id', escopoNome: 'e.nome',
+      });
+    return this.carregarAnexos(banco, solicitacao);
+  }
+
+  private async carregarAnexos<T extends { id: string }>(banco: Knex, solicitacao: T | undefined) {
     if (!solicitacao) {
       return undefined;
     }
-
-    const anexos = await banco('anexo as a').where('a.solicitacao_id', id)
+    const anexos = await banco('anexo as a').where('a.solicitacao_id', solicitacao.id)
       .select<AnexoSolicitacao[]>(...this.colunasAnexo()).orderBy('a.id');
 
     return { ...solicitacao, anexos };
   }
 
   buscarAnexo(dono: DonoSolicitacao, solicitacaoId: string, anexoId: string) {
-    return this.database('anexo as a')
+    return this.consultaAnexos(solicitacaoId, anexoId)
       .join('solicitacao as s', 's.id', 'a.solicitacao_id')
-      .where({
-        ...this.filtroDono(dono),
-        's.id': solicitacaoId,
-        'a.id': anexoId,
-      })
-      .select(...this.colunasAnexo())
+      .where(this.filtroDono(dono))
       .first<AnexoArmazenado | undefined>('a.caminho_armazenamento as caminhoArmazenamento');
+  }
+
+  buscarAnexoParaJuridico(solicitacaoId: string, anexoId: string) {
+    return this.consultaAnexos(solicitacaoId, anexoId)
+      .first<AnexoArmazenado | undefined>('a.caminho_armazenamento as caminhoArmazenamento');
+  }
+
+  private consultaAnexos(solicitacaoId: string, anexoId: string) {
+    return this.database('anexo as a')
+      .where({ 'a.solicitacao_id': solicitacaoId, 'a.id': anexoId })
+      .select(...this.colunasAnexo());
   }
 
   listarChavesRegistradas(chaves: string[]): Promise<string[]> {
     return this.database('anexo').whereIn('caminho_armazenamento', chaves).pluck('caminho_armazenamento');
   }
 
-  private consultaProprias(banco: Knex, dono: DonoSolicitacao) {
+  private consultaSolicitacoes(banco: Knex) {
     return banco('solicitacao as s')
       .join('tipo_demanda as t', 't.id', 's.tipo_demanda_id')
-      .where(this.filtroDono(dono))
       .select<SolicitacaoResumo[]>(
         's.id',
         's.tipo_demanda_id as tipoDemandaId',

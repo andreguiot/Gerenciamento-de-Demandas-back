@@ -3,6 +3,7 @@ import {
   AnexoSolicitacao,
   RespostaChecklist,
   SolicitacaoDetalhe,
+  SolicitacaoDetalheJuridico,
   SolicitacaoResumo,
   StatusSolicitacao,
 } from '../solicitacoes.entity';
@@ -76,4 +77,15 @@ export class SolicitacaoDetalheDto extends SolicitacaoResumoDto implements Solic
 
   @ApiProperty({ type: [AnexoSolicitacaoDto] })
   anexos!: AnexoSolicitacaoDto[];
+}
+
+export class SolicitacaoDetalheJuridicoDto extends SolicitacaoDetalheDto implements SolicitacaoDetalheJuridico {
+  @ApiProperty()
+  solicitanteNome!: string;
+
+  @ApiProperty({ example: '2' })
+  escopoId!: string;
+
+  @ApiProperty({ example: 'Financeiro' })
+  escopoNome!: string;
 }

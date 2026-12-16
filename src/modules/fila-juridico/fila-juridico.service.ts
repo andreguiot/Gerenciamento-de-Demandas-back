@@ -1,7 +1,8 @@
 import {
-  BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException,
+  BadRequestException, ConflictException, Injectable, NotFoundException,
 } from '@nestjs/common';
-import { Papel, type UsuarioAutenticado } from '../auth/auth.entity';
+import type { UsuarioAutenticado } from '../auth/auth.entity';
+import { exigirAtendenteJuridico } from '../auth/exigir-atendente-juridico';
 import { STATUS_SOLICITACAO_EM_ABERTO } from '../solicitacoes/solicitacoes.entity';
 import { validarId } from '../solicitacoes/validar-abertura';
 import type { PriorizarDto } from './dto/priorizar.dto';
@@ -13,12 +14,12 @@ export class FilaJuridicoService {
   constructor(private readonly fila: FilaJuridicoRepository) {}
 
   listar(usuario: UsuarioAutenticado, escopoId?: string) {
-    this.verificarAtendente(usuario);
+    exigirAtendenteJuridico(usuario);
     return this.fila.listar(escopoId === undefined ? undefined : validarId(escopoId));
   }
 
   priorizar(usuario: UsuarioAutenticado, id: string, dto: PriorizarDto) {
-    this.verificarAtendente(usuario);
+    exigirAtendenteJuridico(usuario);
     const solicitacaoId = validarId(id);
     if (Number(dto.esforcoEstimadoHoras.toFixed(2)) !== dto.esforcoEstimadoHoras) {
       throw new BadRequestException('Informe a estimativa em horas com até duas casas decimais.');
@@ -59,13 +60,5 @@ export class FilaJuridicoService {
       .map((posicao, indice) => ({ ...posicao, novaOrdem: indice + 1 }))
       .filter(({ novaOrdem, ordemNoNivel }) => novaOrdem !== ordemNoNivel)
       .map(({ novaOrdem, ...posicao }) => ({ ...posicao, ordemNoNivel: novaOrdem, justificativa }));
-  }
-
-  private verificarAtendente(usuario: UsuarioAutenticado) {
-    if (!usuario.atribuicoes.some(({ papel, escopoTipo }) =>
-      papel === Papel.AtendenteJuridico && escopoTipo === 'JURIDICO',
-    )) {
-      throw new ForbiddenException('A operação exige um vínculo ativo de Atendente jurídico.');
-    }
   }
 }

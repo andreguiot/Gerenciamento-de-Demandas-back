@@ -5,13 +5,14 @@ import {
 import { randomUUID } from 'node:crypto';
 import { abrirArmazenamentoAnexos, type ArmazenamentoAnexos } from '../../common/storage/armazenamento-anexos';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
+import { exigirAtendenteJuridico } from '../auth/exigir-atendente-juridico';
 import { obterEscopoSolicitante } from '../auth/escopo-solicitante';
 import { formulariosPorTipo } from '../tipos-demanda/formularios';
 import { TiposDemandaRepository } from '../tipos-demanda/tipos-demanda.repository';
 import { ArquivoRecebido, validarAnexos } from './anexos-abertura';
 import type { AbrirSolicitacaoDto } from './dto/abrir-solicitacao.dto';
 import {
-  type NovoAnexo, type NovoAnexoArmazenado, STATUS_SOLICITACAO_EM_ABERTO, StatusSolicitacao,
+  type AnexoArmazenado, type NovoAnexo, type NovoAnexoArmazenado, STATUS_SOLICITACAO_EM_ABERTO, StatusSolicitacao,
 } from './solicitacoes.entity';
 import { SolicitacoesRepository } from './solicitacoes.repository';
 import { validarChecklist, validarFormulario, validarId } from './validar-abertura';
@@ -83,6 +84,15 @@ export class SolicitacoesService {
     return solicitacao;
   }
 
+  async detalharParaJuridico(usuario: UsuarioAutenticado, id: string) {
+    exigirAtendenteJuridico(usuario);
+    const solicitacao = await this.solicitacoes.detalharParaJuridico(validarId(id));
+    if (!solicitacao) {
+      throw new NotFoundException('Solicitação não encontrada.');
+    }
+    return solicitacao;
+  }
+
   cancelar(usuario: UsuarioAutenticado, id: string) {
     const dono = this.donoDaSolicitacao(usuario);
     const solicitacaoId = validarId(id);
@@ -104,6 +114,16 @@ export class SolicitacoesService {
     const anexo = await this.solicitacoes.buscarAnexo(
       this.donoDaSolicitacao(usuario), validarId(solicitacaoId), validarId(anexoId),
     );
+    return this.baixarConteudo(anexo);
+  }
+
+  async baixarAnexoParaJuridico(usuario: UsuarioAutenticado, id: string, anexoId: string) {
+    exigirAtendenteJuridico(usuario);
+    const anexo = await this.solicitacoes.buscarAnexoParaJuridico(validarId(id), validarId(anexoId));
+    return this.baixarConteudo(anexo);
+  }
+
+  private async baixarConteudo(anexo: AnexoArmazenado | undefined) {
     if (!anexo) {
       throw new NotFoundException('Anexo não encontrado.');
     }

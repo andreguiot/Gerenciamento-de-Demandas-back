@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Header, Param, Patch, Post, StreamableFile, UploadedFiles, UseGuards, UseInterceptors,
+  Body, Controller, Get, Header, Param, Patch, Post, UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
@@ -13,6 +13,7 @@ import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { ArquivoRecebido, MAX_ANEXOS, MAX_BYTES_ANEXO } from './anexos-abertura';
 import { AbrirSolicitacaoDto } from './dto/abrir-solicitacao.dto';
 import { SolicitacaoDetalheDto, SolicitacaoResumoDto } from './dto/solicitacao-resposta.dto';
+import { respostaAnexo } from './resposta-anexo';
 import { SolicitacoesService } from './solicitacoes.service';
 
 @Controller('solicitacoes')
@@ -101,13 +102,6 @@ export class SolicitacoesController {
     @Param('anexoId') anexoId: string,
   ) {
     const anexo = await this.solicitacoes.baixarAnexo(usuario, id, anexoId);
-    const nome = encodeURIComponent(anexo.nomeArquivo).replace(/['()*]/g, (caractere) =>
-      `%${caractere.charCodeAt(0).toString(16)}`,
-    );
-    return new StreamableFile(anexo.conteudo, {
-      type: 'application/octet-stream',
-      length: anexo.tamanhoBytes,
-      disposition: `attachment; filename*=UTF-8''${nome}`,
-    });
+    return respostaAnexo(anexo);
   }
 }

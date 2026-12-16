@@ -64,7 +64,11 @@ test('complemento só aceita o autor do pedido em espera e registra texto ou ane
       body.set('texto', texto);
     }
     if (arquivo !== undefined) {
-      body.append('anexos', new Blob([arquivo]), 'documento.pdf');
+      if (arquivo === '') {
+        body.append('anexos', '');
+      } else {
+        body.append('anexos', new Blob([arquivo]), 'documento.pdf');
+      }
     }
     return fetch(url, { method: 'POST', body, headers: autenticado ? { Authorization: 'Bearer sessao-teste' } : {} });
   };
@@ -80,7 +84,8 @@ test('complemento só aceita o autor do pedido em espera e registra texto ou ane
   assert.equal((await complementar(undefined, 'inválido')).status, 415);
   assert.equal(novaResposta.mock.callCount(), 0);
 
-  assert.equal((await complementar('  Confirmação em texto.  ')).status, 201);
+  assert.equal((await complementar(undefined, '')).status, 400);
+  assert.equal((await complementar('  Confirmação em texto.  ', '')).status, 201);
   assert.deepEqual(novaResposta.mock.calls[0].arguments, [trx, '5', '1', 'Confirmação em texto.', []]);
   assert.deepEqual(atualizar.mock.calls[0].arguments, [trx, '5', StatusSolicitacao.EmAnalise, null]);
   assert.deepEqual(bloquear.mock.calls.at(-1)?.arguments, [trx, '5', { usuarioId: '1', escopoId: '2' }]);

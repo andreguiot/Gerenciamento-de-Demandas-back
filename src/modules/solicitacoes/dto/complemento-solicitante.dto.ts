@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Length, MaxLength, NotContains } from 'class-validator';
+import { Equals, IsOptional, IsString, Length, MaxLength, NotContains, ValidateIf } from 'class-validator';
 
 export class PedirComplementoDto {
   @ApiProperty({ example: 'Confirme o prazo de entrega ou envie o documento revisado.', maxLength: 2000 })
@@ -17,4 +17,9 @@ export class EnviarComplementoDto {
   @MaxLength(4000)
   @NotContains('\0')
   texto?: string;
+
+  // O Swagger envia um campo textual vazio quando nenhum arquivo é selecionado.
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @Equals('')
+  anexos?: '';
 }

@@ -92,7 +92,7 @@ export class SolicitacoesController {
   @Post(':id/complementos')
   @Header('Cache-Control', 'no-store')
   @UseInterceptors(FilesInterceptor('anexos', MAX_ANEXOS, {
-    limits: { fileSize: MAX_BYTES_ANEXO + 1, files: MAX_ANEXOS, fields: 1, fieldSize: 32768 },
+    limits: { fileSize: MAX_BYTES_ANEXO + 1, files: MAX_ANEXOS, fields: 2, fieldSize: 32768 },
   }))
   @ApiOperation({ summary: 'Enviar um complemento para um pedido próprio' })
   @ApiConsumes('multipart/form-data')

@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   AnexoSolicitacao,
+  ComplementoSolicitante,
   RespostaChecklist,
   SolicitacaoDetalhe,
   SolicitacaoDetalheJuridico,
@@ -38,6 +39,23 @@ class RespostaChecklistDto implements RespostaChecklist {
 
   @ApiProperty({ example: false })
   resposta!: boolean;
+}
+
+class ComplementoSolicitanteDto implements ComplementoSolicitante {
+  @ApiProperty({ example: '1' })
+  id!: string;
+
+  @ApiProperty({ example: '2' })
+  autorId!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  texto!: string | null;
+
+  @ApiProperty()
+  enviadoEm!: Date;
+
+  @ApiProperty({ type: [AnexoSolicitacaoDto] })
+  anexos!: AnexoSolicitacaoDto[];
 }
 
 export class SolicitacaoResumoDto implements SolicitacaoResumo {
@@ -78,6 +96,9 @@ export class SolicitacaoDetalheDto extends SolicitacaoResumoDto implements Solic
 
   @ApiProperty({ type: [AnexoSolicitacaoDto] })
   anexos!: AnexoSolicitacaoDto[];
+
+  @ApiProperty({ type: [ComplementoSolicitanteDto] })
+  complementos!: ComplementoSolicitanteDto[];
 }
 
 export class SolicitacaoDetalheJuridicoDto extends SolicitacaoDetalheDto implements SolicitacaoDetalheJuridico {

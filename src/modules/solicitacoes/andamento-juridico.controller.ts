@@ -8,6 +8,7 @@ import { UsuarioAtual } from '../../common/decorators/usuario-atual.decorator';
 import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { AndamentoJuridicoService } from './andamento-juridico.service';
+import { PedirComplementoDto } from './dto/complemento-solicitante.dto';
 import { RegistrarDependenciaDto, ResolverDependenciaDto } from './dto/dependencia-outra-area.dto';
 import { SolicitacaoDetalheJuridicoDto } from './dto/solicitacao-resposta.dto';
 import { respostaAnexo } from './resposta-anexo';
@@ -43,6 +44,18 @@ export class AndamentoJuridicoController {
   @ApiConflictResponse({ description: 'O status da solicitação impede o início da análise.' })
   iniciarAnalise(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
     return this.andamento.iniciarAnalise(usuario, id);
+  }
+
+  @Patch(':id/pedido-complemento')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Pedir um complemento ao solicitante' })
+  @ApiOkResponse({ type: SolicitacaoDetalheJuridicoDto })
+  @ApiNotFoundResponse({ description: 'Solicitação não encontrada.' })
+  @ApiConflictResponse({ description: 'A solicitação precisa estar em análise.' })
+  pedirComplemento(
+    @UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string, @Body() dto: PedirComplementoDto,
+  ) {
+    return this.andamento.pedirComplemento(usuario, id, dto.pendencia);
   }
 
   @Post(':id/dependencias')

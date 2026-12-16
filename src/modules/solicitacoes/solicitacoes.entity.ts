@@ -48,6 +48,14 @@ export interface SolicitacaoResumo {
   criadaEm: Date;
 }
 
+export interface ComplementoSolicitante {
+  id: string;
+  autorId: string;
+  texto: string | null;
+  enviadoEm: Date;
+  anexos: AnexoSolicitacao[];
+}
+
 export interface SolicitacaoDetalhe extends SolicitacaoResumo {
   dadosFormulario: Record<string, string>;
   respostasChecklist: RespostaChecklist[];
@@ -55,6 +63,7 @@ export interface SolicitacaoDetalhe extends SolicitacaoResumo {
   atualizadaEm: Date;
   canceladaEm: Date | null;
   anexos: AnexoSolicitacao[];
+  complementos: ComplementoSolicitante[];
 }
 
 export interface DependenciaOutraArea {

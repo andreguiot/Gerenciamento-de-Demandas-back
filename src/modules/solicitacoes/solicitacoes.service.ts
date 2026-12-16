@@ -76,7 +76,12 @@ export class SolicitacoesService {
   }
 
   async detalhar(usuario: UsuarioAutenticado, id: string) {
-    const solicitacao = await this.solicitacoes.detalhar(this.donoDaSolicitacao(usuario), validarId(id));
+    const dono = this.donoDaSolicitacao(usuario);
+    const solicitacaoId = validarId(id);
+    const solicitacao = await this.solicitacoes.emTransacao(
+      (trx) => this.solicitacoes.detalhar(dono, solicitacaoId, trx),
+      { isolationLevel: 'repeatable read', readOnly: true },
+    );
     if (!solicitacao) {
       throw new NotFoundException('Solicitação não encontrada.');
     }

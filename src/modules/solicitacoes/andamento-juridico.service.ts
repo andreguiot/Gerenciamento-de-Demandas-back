@@ -35,6 +35,15 @@ export class AndamentoJuridicoService {
     });
   }
 
+  pedirComplemento(usuario: UsuarioAutenticado, id: string, pendencia: string) {
+    return this.alterarAndamento(usuario, id, async (trx, solicitacaoId, status) => {
+      if (status !== StatusSolicitacao.EmAnalise) {
+        throw new ConflictException('Somente uma solicitação em análise pode aguardar o solicitante.');
+      }
+      await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.AguardandoSolicitante, pendencia);
+    });
+  }
+
   registrarDependencia(usuario: UsuarioAutenticado, id: string, dto: RegistrarDependenciaDto) {
     return this.alterarAndamento(usuario, id, async (trx, solicitacaoId, status) => {
       if (status !== StatusSolicitacao.EmAnalise) {

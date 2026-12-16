@@ -4,6 +4,7 @@ import { KNEX } from '../../database/database.module';
 import {
   type AnexoSolicitacao,
   type AnexoArmazenado,
+  type ComplementoSolicitante,
   type NovoAnexoArmazenado,
   type RespostaChecklist,
   type SolicitacaoDetalhe,
@@ -100,8 +101,8 @@ export class SolicitacoesRepository {
   ): Promise<SolicitacaoDetalhe | undefined> {
     const solicitacao = await this.consultaSolicitacoes(banco).where(this.filtroDono(dono))
       .where('s.id', id)
-      .first<Omit<SolicitacaoDetalhe, 'anexos'> | undefined>(COLUNAS_DETALHE);
-    return this.carregarAnexos(banco, solicitacao);
+      .first<Omit<SolicitacaoDetalhe, 'anexos' | 'complementos'> | undefined>(COLUNAS_DETALHE);
+    return this.carregarConteudo(banco, solicitacao);
   }
 
   async detalharParaJuridico(id: string, banco: Knex) {
@@ -109,25 +110,45 @@ export class SolicitacoesRepository {
       .join('usuario as u', 'u.id', 's.solicitante_id')
       .join('escopo as e', 'e.id', 's.escopo_id')
       .where('s.id', id)
-      .first<Omit<SolicitacaoDetalheJuridico, 'anexos' | 'dependencias'> | undefined>({
+      .first<Omit<SolicitacaoDetalheJuridico, 'anexos' | 'complementos' | 'dependencias'> | undefined>({
         ...COLUNAS_DETALHE, solicitanteNome: 'u.nome', escopoId: 'e.id', escopoNome: 'e.nome',
       });
-    return this.carregarAnexos(banco, solicitacao);
+    return this.carregarConteudo(banco, solicitacao);
   }
 
-  private async carregarAnexos<T extends { id: string }>(banco: Knex, solicitacao: T | undefined) {
+  private async carregarConteudo<T extends { id: string }>(banco: Knex, solicitacao: T | undefined) {
     if (!solicitacao) {
       return undefined;
     }
     const anexos = await banco('anexo as a').where('a.solicitacao_id', solicitacao.id)
       .select<AnexoSolicitacao[]>(...this.colunasAnexo()).orderBy('a.id');
 
-    return { ...solicitacao, anexos };
+    const complementos = await this.listarComplementos(banco, solicitacao.id);
+    return { ...solicitacao, anexos, complementos };
+  }
+
+  private async listarComplementos(banco: Knex, solicitacaoId: string) {
+    const respostas = await banco('resposta_solicitante').where('solicitacao_id', solicitacaoId).orderBy('id')
+      .select<Omit<ComplementoSolicitante, 'anexos'>[]>('id', 'autor_id as autorId', 'texto', 'enviado_em as enviadoEm');
+    const complementos = new Map(respostas.map((resposta): [string, ComplementoSolicitante] =>
+      [resposta.id, { ...resposta, anexos: [] }],
+    ));
+    if (complementos.size > 0) {
+      const anexos = await banco('anexo as a').whereIn('a.resposta_solicitante_id', Array.from(complementos.keys()))
+        .select<(AnexoSolicitacao & { respostaId: string })[]>(
+          ...this.colunasAnexo(), 'a.resposta_solicitante_id as respostaId',
+        )
+        .orderBy('a.id');
+      for (const { respostaId, ...anexo } of anexos) {
+        complementos.get(respostaId)?.anexos.push(anexo);
+      }
+    }
+    return Array.from(complementos.values());
   }
 
   buscarAnexo(dono: DonoSolicitacao, solicitacaoId: string, anexoId: string) {
     return this.consultaAnexos(solicitacaoId, anexoId)
-      .join('solicitacao as s', 's.id', 'a.solicitacao_id')
+      .join('solicitacao as s', 's.id', this.database.raw('coalesce(a.solicitacao_id, r.solicitacao_id)'))
       .where(this.filtroDono(dono))
       .first<AnexoArmazenado | undefined>('a.caminho_armazenamento as caminhoArmazenamento');
   }
@@ -139,7 +160,9 @@ export class SolicitacoesRepository {
 
   private consultaAnexos(solicitacaoId: string, anexoId: string) {
     return this.database('anexo as a')
-      .where({ 'a.solicitacao_id': solicitacaoId, 'a.id': anexoId })
+      .leftJoin('resposta_solicitante as r', 'r.id', 'a.resposta_solicitante_id')
+      .where('a.id', anexoId)
+      .whereRaw('coalesce(a.solicitacao_id, r.solicitacao_id) = ?', [solicitacaoId])
       .select(...this.colunasAnexo());
   }
 

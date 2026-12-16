@@ -122,6 +122,14 @@ Rode `pnpm db:migrate` e autorize uma conta de Atendente jurídico em `/docs`. U
 
 O identificador da dependência aparece na lista `dependencias` do detalhe jurídico. O texto da pendência atual aparece em **Meus pedidos** durante a espera. Ao retomar a análise, a API limpa a pendência atual e conserva a área, a pendência original e a resposta no histórico jurídico.
 
+## Complemento do solicitante
+
+Rode `pnpm db:migrate`. Em **Andamento jurídico** no Swagger, o atendente chama `PATCH /juridico/solicitacoes/:id/pedido-complemento` com o campo JSON `pendencia` em um pedido em análise. Ele aparece em **Meus pedidos** como `AGUARDANDO_SOLICITANTE`.
+
+O autor envia `POST /solicitacoes/:id/complementos` como `multipart/form-data` com `texto` de até 4.000 caracteres, `anexos` ou ambos. São aceitos até três PDFs ou DOCXs de até 5 MiB cada. A resposta retorna HTTP 201, registra o complemento no histórico e devolve o pedido a `EM_ANALISE`.
+
+Os detalhes do solicitante e do Jurídico mostram as respostas no campo `complementos`, com os anexos de cada envio. Para baixar, use a rota de anexos do mesmo pedido. Ao reverter a migration, os arquivos dos complementos voltam a aparecer como anexos do pedido e os registros de resposta são removidos.
+
 ## Comandos
 
 | Comando | Finalidade |

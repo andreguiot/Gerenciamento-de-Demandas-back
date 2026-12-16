@@ -2,6 +2,7 @@ import {
   BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { abrirArmazenamentoAnexos, type ArmazenamentoAnexos } from '../../common/storage/armazenamento-anexos';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
@@ -30,37 +31,70 @@ export class SolicitacoesService {
     const dono = this.donoDaSolicitacao(usuario);
     const tipoDemandaId = validarId(dto.tipoDemandaId);
 
+    return this.comAnexos(async (trx, enviar) => {
+      const tipo = await this.tiposDemanda.buscarAtivoPorEscopo(trx, tipoDemandaId, dono.escopoId);
+      if (!tipo) {
+        throw new ForbiddenException('Tipo de demanda indisponível para o seu escopo.');
+      }
+
+      const formulario = formulariosPorTipo.get(tipo.nome);
+      if (!formulario) {
+        throw new BadRequestException('O tipo de demanda não oferece um formulário de abertura.');
+      }
+
+      const dadosFormulario = validarFormulario(formulario, dto.dadosFormulario, dto.dataLimite);
+      const respostasChecklist = validarChecklist(tipo.checklist, dto.respostasChecklist);
+      const anexos = await enviar(validarAnexos(arquivos, formulario.anexoObrigatorio));
+      const id = await this.solicitacoes.registrar(trx, {
+        ...dono, tipoDemandaId, dadosFormulario, respostasChecklist, dataLimite: dto.dataLimite, anexos,
+      });
+      return this.solicitacoes.detalhar(dono, id, trx);
+    });
+  }
+
+  complementar(usuario: UsuarioAutenticado, id: string, texto: string | undefined, arquivos: ArquivoRecebido[]) {
+    const dono = this.donoDaSolicitacao(usuario);
+    const solicitacaoId = validarId(id);
+    const mensagem = texto?.trim() || null;
+    if (!mensagem && arquivos.length === 0) {
+      throw new BadRequestException('Informe um texto ou envie pelo menos um anexo.');
+    }
+
+    return this.comAnexos(async (trx, enviar) => {
+      const solicitacao = await this.solicitacoes.bloquearStatus(trx, solicitacaoId, dono);
+      if (!solicitacao) {
+        throw new NotFoundException('Solicitação não encontrada.');
+      }
+      if (solicitacao.status !== StatusSolicitacao.AguardandoSolicitante) {
+        throw new ConflictException('A solicitação precisa estar aguardando um complemento do solicitante.');
+      }
+      const anexos = await enviar(validarAnexos(arquivos, false));
+      await this.solicitacoes.registrarComplemento(trx, solicitacaoId, dono.usuarioId, mensagem, anexos);
+      await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.EmAnalise, null);
+      return this.solicitacoes.detalhar(dono, solicitacaoId, trx);
+    });
+  }
+
+  private async comAnexos(
+    executar: (
+      trx: Knex.Transaction,
+      enviar: (anexos: NovoAnexo[]) => Promise<NovoAnexoArmazenado[]>,
+    ) => ReturnType<SolicitacoesRepository['detalhar']>,
+  ) {
     const chavesTentadas: string[] = [];
     let storage: ArmazenamentoAnexos | undefined;
     try {
       return await this.solicitacoes.emTransacao(async (trx) => {
-        const tipo = await this.tiposDemanda.buscarAtivoPorEscopo(trx, tipoDemandaId, dono.escopoId);
-        if (!tipo) {
-          throw new ForbiddenException('Tipo de demanda indisponível para o seu escopo.');
-        }
-
-        const formulario = formulariosPorTipo.get(tipo.nome);
-        if (!formulario) {
-          throw new BadRequestException('O tipo de demanda não oferece um formulário de abertura.');
-        }
-
-        const dadosFormulario = validarFormulario(formulario, dto.dadosFormulario, dto.dataLimite);
-        const respostasChecklist = validarChecklist(tipo.checklist, dto.respostasChecklist);
-        const anexos = validarAnexos(arquivos, formulario.anexoObrigatorio);
-        if (anexos.length > 0) {
-          storage = await this.acessarStorage(abrirArmazenamentoAnexos);
-        }
-
-        const armazenados = storage ? await this.enviarAnexos(storage, anexos, chavesTentadas) : [];
-        const id = await this.solicitacoes.registrar(trx, {
-          ...dono, tipoDemandaId, dadosFormulario, respostasChecklist,
-          dataLimite: dto.dataLimite, anexos: armazenados,
+        const solicitacao = await executar(trx, async (anexos) => {
+          if (anexos.length === 0) {
+            return [];
+          }
+          storage ??= await this.acessarStorage(abrirArmazenamentoAnexos);
+          return this.enviarAnexos(storage, anexos, chavesTentadas);
         });
-        const solicitacao = await this.solicitacoes.detalhar(dono, id, trx);
         if (!solicitacao) {
           throw new Error('A solicitação registrada não foi encontrada.');
         }
-
         return solicitacao;
       });
     } catch (erro) {

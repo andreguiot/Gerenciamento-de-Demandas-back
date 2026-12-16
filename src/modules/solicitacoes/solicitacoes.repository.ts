@@ -52,18 +52,35 @@ export class SolicitacoesRepository {
       data_limite: nova.dataLimite ?? null,
     }).returning<{ id: string }[]>('id');
 
-    if (nova.anexos.length > 0) {
-      await trx('anexo').insert(nova.anexos.map((anexo) => ({
-        solicitacao_id: id,
-        enviado_por_usuario_id: nova.usuarioId,
+    await this.registrarAnexos(trx, { solicitacao_id: id }, nova.usuarioId, nova.anexos);
+    return id;
+  }
+
+  async registrarComplemento(
+    trx: Knex.Transaction, solicitacaoId: string, autorId: string, texto: string | null, anexos: NovoAnexoArmazenado[],
+  ) {
+    const [{ id }] = await trx('resposta_solicitante').insert({
+      solicitacao_id: solicitacaoId, autor_id: autorId, texto, enviado_em: trx.raw('statement_timestamp()'),
+    }).returning<{ id: string }[]>('id');
+    await this.registrarAnexos(trx, { resposta_solicitante_id: id }, autorId, anexos);
+  }
+
+  private async registrarAnexos(
+    trx: Knex.Transaction,
+    vinculo: { solicitacao_id: string } | { resposta_solicitante_id: string },
+    autorId: string,
+    anexos: NovoAnexoArmazenado[],
+  ) {
+    if (anexos.length > 0) {
+      await trx('anexo').insert(anexos.map((anexo) => ({
+        ...vinculo,
+        enviado_por_usuario_id: autorId,
         nome_arquivo: anexo.nomeArquivo,
         tipo_midia: anexo.tipoMidia,
         caminho_armazenamento: anexo.caminhoArmazenamento,
         tamanho_bytes: anexo.tamanhoBytes,
       })));
     }
-
-    return id;
   }
 
   listar(dono: DonoSolicitacao): Promise<SolicitacaoResumo[]> {
@@ -84,9 +101,12 @@ export class SolicitacoesRepository {
       });
   }
 
-  bloquearStatus(trx: Knex.Transaction, id: string) {
-    return trx('solicitacao').where({ id }).forNoKeyUpdate()
-      .first<{ status: StatusSolicitacao } | undefined>('status');
+  bloquearStatus(trx: Knex.Transaction, id: string, dono?: DonoSolicitacao) {
+    const consulta = trx('solicitacao as s').where('s.id', id).forNoKeyUpdate();
+    if (dono) {
+      consulta.where(this.filtroDono(dono));
+    }
+    return consulta.first<{ status: StatusSolicitacao } | undefined>('s.status');
   }
 
   async atualizarAndamento(trx: Knex.Transaction, id: string, status: StatusSolicitacao, pendencia: string | null) {

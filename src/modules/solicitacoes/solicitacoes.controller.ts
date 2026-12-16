@@ -12,6 +12,7 @@ import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { ArquivoRecebido, MAX_ANEXOS, MAX_BYTES_ANEXO } from './anexos-abertura';
 import { AbrirSolicitacaoDto } from './dto/abrir-solicitacao.dto';
+import { EnviarComplementoDto } from './dto/complemento-solicitante.dto';
 import { SolicitacaoDetalheDto, SolicitacaoResumoDto } from './dto/solicitacao-resposta.dto';
 import { respostaAnexo } from './resposta-anexo';
 import { SolicitacoesService } from './solicitacoes.service';
@@ -86,6 +87,35 @@ export class SolicitacoesController {
   @ApiConflictResponse({ description: 'O pedido já foi concluído.' })
   cancelar(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
     return this.solicitacoes.cancelar(usuario, id);
+  }
+
+  @Post(':id/complementos')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(FilesInterceptor('anexos', MAX_ANEXOS, {
+    limits: { fileSize: MAX_BYTES_ANEXO + 1, files: MAX_ANEXOS, fields: 1, fieldSize: 32768 },
+  }))
+  @ApiOperation({ summary: 'Enviar um complemento para um pedido próprio' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: {
+    type: 'object',
+    description: 'Envie texto, anexos ou ambos.',
+    properties: {
+      texto: { type: 'string', maxLength: 4000, example: 'O prazo de entrega é 30 dias.' },
+      anexos: { type: 'array', items: { type: 'string', format: 'binary' }, maxItems: MAX_ANEXOS },
+    },
+  } })
+  @ApiCreatedResponse({ type: SolicitacaoDetalheDto })
+  @ApiBadRequestResponse({ description: 'Envie texto ou anexo em formato válido.' })
+  @ApiNotFoundResponse({ description: 'Pedido não encontrado no escopo da conta.' })
+  @ApiConflictResponse({ description: 'O pedido precisa estar aguardando o solicitante.' })
+  @ApiResponse({ status: 413, description: 'Arquivo acima do limite de 5 MiB.' })
+  @ApiResponse({ status: 415, description: 'Formato de anexo incompatível.' })
+  @ApiServiceUnavailableResponse({ description: 'Armazenamento de anexos indisponível.' })
+  complementar(
+    @UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string, @Body() dto: EnviarComplementoDto,
+    @UploadedFiles() arquivos: ArquivoRecebido[] = [],
+  ) {
+    return this.solicitacoes.complementar(usuario, id, dto.texto, arquivos);
   }
 
   @Get(':id/anexos/:anexoId')

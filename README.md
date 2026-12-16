@@ -108,6 +108,20 @@ Use `POST /juridico/fila/:id/priorizacoes` para definir ou revisar a decisão co
 
 A posição vai de 1 até o fim do nível, considerando as outras demandas ativas. A API registra a decisão e ajusta as posições afetadas na mesma transação. Ela preserva o histórico de justificativas e estimativas. Encerramentos retiram o item da fila ativa e preservam seu histórico. Os níveis afetados são recompactados na próxima reordenação. A situação do prazo considera o horário de São Paulo e uma semana de segunda a domingo.
 
+## Andamento jurídico
+
+Rode `pnpm db:migrate` e autorize uma conta de Atendente jurídico em `/docs`. Use o ID de um pedido da fila.
+
+| Rota | Operação |
+| --- | --- |
+| `GET /juridico/solicitacoes/:id` | Mostra a origem, o formulário, o checklist, os anexos e o histórico de dependências. |
+| `GET /juridico/solicitacoes/:id/anexos/:anexoId` | Baixa um anexo vinculado ao pedido. |
+| `PATCH /juridico/solicitacoes/:id/analise` | Inicia a análise de um pedido recebido, sem corpo. |
+| `POST /juridico/solicitacoes/:id/dependencias` | Recebe `area` e `pendencia` como texto e passa o pedido de `EM_ANALISE` para `AGUARDANDO_OUTRA_AREA`. |
+| `PATCH /juridico/solicitacoes/:id/dependencias/:dependenciaId/resolucao` | Recebe `resposta` como texto, guarda o retorno da área e retoma a análise. |
+
+O identificador da dependência aparece na lista `dependencias` do detalhe jurídico. O texto da pendência atual aparece em **Meus pedidos** durante a espera. Ao retomar a análise, a API limpa a pendência atual e conserva a área, a pendência original e a resposta no histórico jurídico.
+
 ## Comandos
 
 | Comando | Finalidade |

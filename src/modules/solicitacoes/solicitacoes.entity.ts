@@ -9,6 +9,13 @@ export enum StatusSolicitacao {
   CanceladaPeloSolicitante = 'CANCELADA_PELO_SOLICITANTE',
 }
 
+export const STATUS_SOLICITACAO_EM_ABERTO = [
+  StatusSolicitacao.Recebida,
+  StatusSolicitacao.EmAnalise,
+  StatusSolicitacao.AguardandoSolicitante,
+  StatusSolicitacao.AguardandoOutraArea,
+];
+
 export interface RespostaChecklist extends PerguntaChecklist {
   resposta: boolean;
 }

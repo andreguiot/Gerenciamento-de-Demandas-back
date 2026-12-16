@@ -84,15 +84,6 @@ export class SolicitacoesService {
     return solicitacao;
   }
 
-  async detalharParaJuridico(usuario: UsuarioAutenticado, id: string) {
-    exigirAtendenteJuridico(usuario);
-    const solicitacao = await this.solicitacoes.detalharParaJuridico(validarId(id));
-    if (!solicitacao) {
-      throw new NotFoundException('Solicitação não encontrada.');
-    }
-    return solicitacao;
-  }
-
   cancelar(usuario: UsuarioAutenticado, id: string) {
     const dono = this.donoDaSolicitacao(usuario);
     const solicitacaoId = validarId(id);

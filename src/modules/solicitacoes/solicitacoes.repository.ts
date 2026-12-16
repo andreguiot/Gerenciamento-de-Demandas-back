@@ -83,6 +83,15 @@ export class SolicitacoesRepository {
       });
   }
 
+  bloquearStatus(trx: Knex.Transaction, id: string) {
+    return trx('solicitacao').where({ id }).forNoKeyUpdate()
+      .first<{ status: StatusSolicitacao } | undefined>('status');
+  }
+
+  async atualizarAndamento(trx: Knex.Transaction, id: string, status: StatusSolicitacao, pendencia: string | null) {
+    await trx('solicitacao').where({ id }).update({ status, pendencia, atualizada_em: trx.fn.now() });
+  }
+
   async detalhar(
     dono: DonoSolicitacao,
     id: string,

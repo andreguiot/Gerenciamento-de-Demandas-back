@@ -1,11 +1,13 @@
-import { Controller, Get, Header, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Param, Patch, UseGuards } from '@nestjs/common';
 import {
-  ApiBadRequestResponse, ApiBearerAuth, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation,
+  ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiForbiddenResponse, ApiNotFoundResponse,
+  ApiOkResponse, ApiOperation,
   ApiProduces, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { UsuarioAtual } from '../../common/decorators/usuario-atual.decorator';
 import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
+import { AndamentoJuridicoService } from './andamento-juridico.service';
 import { SolicitacaoDetalheJuridicoDto } from './dto/solicitacao-resposta.dto';
 import { respostaAnexo } from './resposta-anexo';
 import { SolicitacoesService } from './solicitacoes.service';
@@ -18,7 +20,10 @@ import { SolicitacoesService } from './solicitacoes.service';
 @ApiUnauthorizedResponse({ description: 'Token Bearer ausente, inválido ou expirado.' })
 @ApiForbiddenResponse({ description: 'A conta precisa de um vínculo ativo de Atendente jurídico.' })
 export class AndamentoJuridicoController {
-  constructor(private readonly solicitacoes: SolicitacoesService) {}
+  constructor(
+    private readonly solicitacoes: SolicitacoesService,
+    private readonly andamento: AndamentoJuridicoService,
+  ) {}
 
   @Get(':id')
   @Header('Cache-Control', 'no-store')
@@ -26,7 +31,17 @@ export class AndamentoJuridicoController {
   @ApiOkResponse({ type: SolicitacaoDetalheJuridicoDto })
   @ApiNotFoundResponse({ description: 'Solicitação não encontrada.' })
   detalhar(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
-    return this.solicitacoes.detalharParaJuridico(usuario, id);
+    return this.andamento.detalhar(usuario, id);
+  }
+
+  @Patch(':id/analise')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Iniciar a análise de uma demanda recebida' })
+  @ApiOkResponse({ type: SolicitacaoDetalheJuridicoDto })
+  @ApiNotFoundResponse({ description: 'Solicitação não encontrada.' })
+  @ApiConflictResponse({ description: 'O status da solicitação impede o início da análise.' })
+  iniciarAnalise(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
+    return this.andamento.iniciarAnalise(usuario, id);
   }
 
   @Get(':id/anexos/:anexoId')

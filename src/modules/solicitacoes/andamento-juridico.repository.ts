@@ -4,6 +4,13 @@ import type { DependenciaOutraArea } from './solicitacoes.entity';
 
 @Injectable()
 export class AndamentoJuridicoRepository {
+  async registrarConclusao(trx: Knex.Transaction, solicitacaoId: string, atendenteId: string, respostaFinal: string) {
+    await trx('atendimento_juridico').insert({
+      solicitacao_id: solicitacaoId, atendente_id: atendenteId, resposta_final: respostaFinal,
+      concluido_em: trx.raw('statement_timestamp()'),
+    });
+  }
+
   listarDependencias(trx: Knex.Transaction, solicitacaoId: string): Promise<DependenciaOutraArea[]> {
     return trx('dependencia_outra_area').where({ solicitacao_id: solicitacaoId }).orderBy('id')
       .select<DependenciaOutraArea[]>('id', 'area', 'pendencia', 'resposta',

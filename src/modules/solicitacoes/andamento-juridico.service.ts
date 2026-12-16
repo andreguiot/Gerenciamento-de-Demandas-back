@@ -70,6 +70,16 @@ export class AndamentoJuridicoService {
     });
   }
 
+  concluir(usuario: UsuarioAutenticado, id: string, respostaFinal: string) {
+    return this.alterarAndamento(usuario, id, async (trx, solicitacaoId, status) => {
+      if (status !== StatusSolicitacao.EmAnalise) {
+        throw new ConflictException('Somente uma solicitação em análise pode ser concluída.');
+      }
+      await this.repositorio.registrarConclusao(trx, solicitacaoId, usuario.id, respostaFinal);
+      await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.Concluida, null);
+    });
+  }
+
   private alterarAndamento(
     usuario: UsuarioAutenticado,
     id: string,

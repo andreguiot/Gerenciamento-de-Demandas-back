@@ -56,6 +56,12 @@ export interface ComplementoSolicitante {
   anexos: AnexoSolicitacao[];
 }
 
+export interface AtendimentoJuridico {
+  atendenteId: string;
+  respostaFinal: string;
+  concluidoEm: Date;
+}
+
 export interface SolicitacaoDetalhe extends SolicitacaoResumo {
   dadosFormulario: Record<string, string>;
   respostasChecklist: RespostaChecklist[];
@@ -64,6 +70,7 @@ export interface SolicitacaoDetalhe extends SolicitacaoResumo {
   canceladaEm: Date | null;
   anexos: AnexoSolicitacao[];
   complementos: ComplementoSolicitante[];
+  atendimento: AtendimentoJuridico | null;
 }
 
 export interface DependenciaOutraArea {

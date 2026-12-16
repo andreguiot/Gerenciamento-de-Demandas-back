@@ -4,6 +4,7 @@ import { KNEX } from '../../database/database.module';
 import {
   type AnexoSolicitacao,
   type AnexoArmazenado,
+  type AtendimentoJuridico,
   type ComplementoSolicitante,
   type NovoAnexoArmazenado,
   type RespostaChecklist,
@@ -25,6 +26,8 @@ interface NovaSolicitacao extends DonoSolicitacao {
   dataLimite?: string;
   anexos: NovoAnexoArmazenado[];
 }
+
+type DetalheSemConteudo = Omit<SolicitacaoDetalhe, 'anexos' | 'complementos' | 'atendimento'>;
 
 const COLUNAS_DETALHE = {
   dadosFormulario: 's.dados_formulario',
@@ -121,7 +124,7 @@ export class SolicitacoesRepository {
   ): Promise<SolicitacaoDetalhe | undefined> {
     const solicitacao = await this.consultaSolicitacoes(banco).where(this.filtroDono(dono))
       .where('s.id', id)
-      .first<Omit<SolicitacaoDetalhe, 'anexos' | 'complementos'> | undefined>(COLUNAS_DETALHE);
+      .first<DetalheSemConteudo | undefined>(COLUNAS_DETALHE);
     return this.carregarConteudo(banco, solicitacao);
   }
 
@@ -130,13 +133,14 @@ export class SolicitacoesRepository {
       .join('usuario as u', 'u.id', 's.solicitante_id')
       .join('escopo as e', 'e.id', 's.escopo_id')
       .where('s.id', id)
-      .first<Omit<SolicitacaoDetalheJuridico, 'anexos' | 'complementos' | 'dependencias'> | undefined>({
+      .first<(DetalheSemConteudo & Pick<SolicitacaoDetalheJuridico, 'solicitanteNome' | 'escopoId' | 'escopoNome'>)
+        | undefined>({
         ...COLUNAS_DETALHE, solicitanteNome: 'u.nome', escopoId: 'e.id', escopoNome: 'e.nome',
       });
     return this.carregarConteudo(banco, solicitacao);
   }
 
-  private async carregarConteudo<T extends { id: string }>(banco: Knex, solicitacao: T | undefined) {
+  private async carregarConteudo<T extends DetalheSemConteudo>(banco: Knex, solicitacao: T | undefined) {
     if (!solicitacao) {
       return undefined;
     }
@@ -144,7 +148,13 @@ export class SolicitacoesRepository {
       .select<AnexoSolicitacao[]>(...this.colunasAnexo()).orderBy('a.id');
 
     const complementos = await this.listarComplementos(banco, solicitacao.id);
-    return { ...solicitacao, anexos, complementos };
+    const atendimento = solicitacao.status === StatusSolicitacao.Concluida
+      ? await banco('atendimento_juridico').where('solicitacao_id', solicitacao.id)
+        .first<AtendimentoJuridico | undefined>({
+          atendenteId: 'atendente_id', respostaFinal: 'resposta_final', concluidoEm: 'concluido_em',
+        })
+      : null;
+    return { ...solicitacao, anexos, complementos, atendimento: atendimento ?? null };
   }
 
   private async listarComplementos(banco: Knex, solicitacaoId: string) {

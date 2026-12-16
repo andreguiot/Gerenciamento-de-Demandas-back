@@ -9,6 +9,7 @@ import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { AndamentoJuridicoService } from './andamento-juridico.service';
 import { PedirComplementoDto } from './dto/complemento-solicitante.dto';
+import { ConcluirSolicitacaoDto } from './dto/concluir-solicitacao.dto';
 import { RegistrarDependenciaDto, ResolverDependenciaDto } from './dto/dependencia-outra-area.dto';
 import { SolicitacaoDetalheJuridicoDto } from './dto/solicitacao-resposta.dto';
 import { respostaAnexo } from './resposta-anexo';
@@ -81,6 +82,16 @@ export class AndamentoJuridicoController {
     @Param('dependenciaId') dependenciaId: string, @Body() dto: ResolverDependenciaDto,
   ) {
     return this.andamento.resolverDependencia(usuario, id, dependenciaId, dto);
+  }
+
+  @Patch(':id/conclusao')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Registrar a resposta final e concluir a demanda' })
+  @ApiOkResponse({ type: SolicitacaoDetalheJuridicoDto })
+  @ApiNotFoundResponse({ description: 'Solicitação não encontrada.' })
+  @ApiConflictResponse({ description: 'A solicitação precisa estar em análise.' })
+  concluir(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string, @Body() dto: ConcluirSolicitacaoDto) {
+    return this.andamento.concluir(usuario, id, dto.respostaFinal);
   }
 
   @Get(':id/anexos/:anexoId')

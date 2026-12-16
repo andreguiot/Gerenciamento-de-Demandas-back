@@ -26,6 +26,7 @@ test('cancelamento usa o vínculo de Solicitante e devolve o detalhe ou o erro p
     dadosFormulario: { nome_cliente: 'Cliente de teste' }, respostasChecklist: [],
     anexos: [{ id: '6', nomeArquivo: 'minuta.pdf', tipoMidia: 'application/pdf', tamanhoBytes: 8 }],
     complementos: [],
+    atendimento: null,
   };
 
   t.mock.method(AuthService.prototype, 'autenticarToken', async () => usuario);

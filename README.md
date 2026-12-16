@@ -91,6 +91,23 @@ Mantenha um banco separado para cada ambiente. Trocar o modo de armazenamento mu
 
 O PostgreSQL guarda a chave em `caminho_armazenamento` e os metadados. A API envia e baixa os arquivos usando o bucket privado e valida a propriedade do pedido antes de acessar o Storage. Se a abertura falhar depois de um upload, a API tenta remover objetos que não ficaram referenciados. Se a limpeza falhar, as chaves ficam no log para conferência com o banco.
 
+## Fila jurídica
+
+Rode `pnpm db:migrate`, faça login com uma conta de Atendente jurídico e autorize a sessão em `/docs`. Use `GET /juridico/fila` para ver todas as demandas em aberto ou envie `escopoId` para filtrar a origem. As posições pertencem à fila geral de cada nível, inclusive quando há filtro. A fila ordena de P1 a P4 e, dentro de cada nível, pela posição. Demandas aguardando priorização aparecem depois, por ordem de recebimento, com `prioridade: null`.
+
+Use `POST /juridico/fila/:id/priorizacoes` para definir ou revisar a decisão considerando o prazo, o esforço e o backlog. Exemplo de corpo da requisição.
+
+```json
+{
+  "prioridade": "P1",
+  "ordemNoNivel": 1,
+  "esforcoEstimadoHoras": 2.5,
+  "justificativa": "Prazo nesta semana e espaço na fila para concluir a revisão."
+}
+```
+
+A posição vai de 1 até o fim do nível, considerando as outras demandas ativas. A API registra a decisão e ajusta as posições afetadas na mesma transação. Ela preserva o histórico de justificativas e estimativas. Encerramentos retiram o item da fila ativa e preservam seu histórico. Os níveis afetados são recompactados na próxima reordenação. A situação do prazo considera o horário de São Paulo e uma semana de segunda a domingo.
+
 ## Comandos
 
 | Comando | Finalidade |
@@ -98,7 +115,7 @@ O PostgreSQL guarda a chave em `caminho_armazenamento` e os metadados. A API env
 | `pnpm build` | Compilar a API. |
 | `pnpm start` | Executar a API compilada. |
 | `pnpm lint` | Verificar o código. |
-| `pnpm test` | Executar os testes de saúde, autenticação, catálogo e abertura. |
+| `pnpm test` | Executar os testes automatizados da API. |
 | `pnpm db:migrate` | Aplicar migrations do Knex. |
 | `pnpm db:rollback` | Reverter o último lote de migrations. |
 | `pnpm db:seed` | Executar os seeds do Knex. |

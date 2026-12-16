@@ -1,13 +1,14 @@
-import { Controller, Get, Header, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post, Query, UseGuards } from '@nestjs/common';
 import {
-  ApiBadRequestResponse, ApiBearerAuth, ApiForbiddenResponse, ApiOkResponse, ApiOperation, ApiTags,
-  ApiUnauthorizedResponse,
+  ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiForbiddenResponse,
+  ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { UsuarioAtual } from '../../common/decorators/usuario-atual.decorator';
 import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { FiltroFilaDto } from './dto/filtro-fila.dto';
 import { ItemFilaDto } from './dto/item-fila.dto';
+import { PriorizarDto, PriorizacaoRegistradaDto } from './dto/priorizar.dto';
 import { FilaJuridicoService } from './fila-juridico.service';
 
 @Controller('juridico/fila')
@@ -26,5 +27,16 @@ export class FilaJuridicoController {
   @ApiBadRequestResponse({ description: 'Identificador de escopo inválido.' })
   listar(@UsuarioAtual() usuario: UsuarioAutenticado, @Query() filtro: FiltroFilaDto) {
     return this.fila.listar(usuario, filtro.escopoId);
+  }
+
+  @Post(':id/priorizacoes')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Definir ou ajustar prioridade, posição e esforço de uma demanda' })
+  @ApiCreatedResponse({ type: PriorizacaoRegistradaDto })
+  @ApiBadRequestResponse({ description: 'Identificador ou decisão de priorização inválidos.' })
+  @ApiNotFoundResponse({ description: 'Solicitação não encontrada.' })
+  @ApiConflictResponse({ description: 'Solicitação encerrada ou posição fora da faixa atual do nível.' })
+  priorizar(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string, @Body() dto: PriorizarDto) {
+    return this.fila.priorizar(usuario, id, dto);
   }
 }

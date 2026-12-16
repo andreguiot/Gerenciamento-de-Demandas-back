@@ -27,3 +27,14 @@ export interface ItemFilaJuridico extends SolicitacaoResumo {
   atendenteId: string | null;
   priorizadaEm: Date | null;
 }
+
+export interface PosicaoFila {
+  solicitacaoId: string;
+  prioridade: NivelPrioridade;
+  ordemNoNivel: number;
+  esforcoEstimadoHoras: number;
+}
+
+export interface Priorizacao extends PosicaoFila {
+  justificativa: string;
+}

@@ -1,14 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { KNEX } from '../../database/database.module';
-import { STATUS_SOLICITACAO_EM_ABERTO } from '../solicitacoes/solicitacoes.entity';
-import { type ItemFilaJuridico, SituacaoPrazo } from './fila-juridico.entity';
+import { STATUS_SOLICITACAO_EM_ABERTO, type StatusSolicitacao } from '../solicitacoes/solicitacoes.entity';
+import {
+  type ItemFilaJuridico, type NivelPrioridade, type PosicaoFila, type Priorizacao, SituacaoPrazo,
+} from './fila-juridico.entity';
 
 const HOJE = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date";
 
 @Injectable()
 export class FilaJuridicoRepository {
   constructor(@Inject(KNEX) private readonly database: Knex) {}
+
+  reordenar<T>(operacao: (trx: Knex.Transaction) => Promise<T>): Promise<T> {
+    return this.database.transaction(async (trx) => {
+      // Serializa as decisões, inclusive quando o nível ainda está vazio.
+      await trx.raw('lock table priorizacao in share row exclusive mode');
+      return operacao(trx);
+    }, { isolationLevel: 'read committed' });
+  }
 
   listar(escopoId?: string): Promise<ItemFilaJuridico[]> {
     const consulta = this.comPriorizacaoAtual(this.database)
@@ -42,6 +52,45 @@ export class FilaJuridicoRepository {
       consulta.where('s.escopo_id', escopoId);
     }
     return consulta;
+  }
+
+  buscarParaPriorizar(trx: Knex.Transaction, solicitacaoId: string) {
+    return this.comPriorizacaoAtual(trx)
+      .where('s.id', solicitacaoId)
+      .forNoKeyUpdate('s')
+      .first<{ status: StatusSolicitacao; prioridade: NivelPrioridade | null } | undefined>(
+        's.status', 'p.prioridade',
+      );
+  }
+
+  listarPosicoes(trx: Knex.Transaction, niveis: NivelPrioridade[]): Promise<PosicaoFila[]> {
+    return this.comPriorizacaoAtual(trx)
+      .whereIn('s.status', STATUS_SOLICITACAO_EM_ABERTO)
+      .whereIn('p.prioridade', niveis)
+      .orderBy(['p.ordem_no_nivel', 's.id'])
+      .forNoKeyUpdate('s')
+      .select<PosicaoFila[]>({
+        solicitacaoId: 's.id', prioridade: 'p.prioridade', ordemNoNivel: 'p.ordem_no_nivel',
+      })
+      .select(trx.raw('p.esforco_estimado_horas::float8 as "esforcoEstimadoHoras"'));
+  }
+
+  async registrar(
+    trx: Knex.Transaction, atendenteId: string, decisao: Priorizacao, deslocamentos: Priorizacao[],
+  ) {
+    const [{ registrada_em }] = await trx('priorizacao')
+      .insert([decisao, ...deslocamentos].map((item) => ({
+        solicitacao_id: item.solicitacaoId,
+        prioridade: item.prioridade,
+        ordem_no_nivel: item.ordemNoNivel,
+        esforco_estimado_horas: item.esforcoEstimadoHoras,
+        justificativa: item.justificativa,
+        atendente_id: atendenteId,
+        // now() marcaria o início da transação, possivelmente antes de esperar pelo lock.
+        registrada_em: trx.raw('statement_timestamp()'),
+      })))
+      .returning<{ registrada_em: Date }[]>('registrada_em');
+    return { ...decisao, atendenteId, registradaEm: registrada_em };
   }
 
   private comPriorizacaoAtual(banco: Knex) {

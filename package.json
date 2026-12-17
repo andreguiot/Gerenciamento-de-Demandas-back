@@ -13,7 +13,8 @@
     "test": "node --require ts-node/register --test \"test/*.test.ts\"",
     "db:migrate": "knex --knexfile src/database/knex-cli.ts migrate:latest",
     "db:rollback": "knex --knexfile src/database/knex-cli.ts migrate:rollback",
-    "db:seed": "knex --knexfile src/database/knex-cli.ts seed:run"
+    "db:seed": "knex --knexfile src/database/knex-cli.ts seed:run",
+    "db:seed:prazos": "ts-node src/database/seed-demonstracao-prazos.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

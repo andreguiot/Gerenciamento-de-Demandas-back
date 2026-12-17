@@ -76,6 +76,9 @@ export class SolicitacaoResumoDto implements SolicitacaoResumo {
   @ApiProperty({ type: String, format: 'date', nullable: true })
   dataLimite!: string | null;
 
+  @ApiProperty({ type: String, format: 'date' })
+  prazoAtendimento!: string;
+
   @ApiProperty()
   criadaEm!: Date;
 }

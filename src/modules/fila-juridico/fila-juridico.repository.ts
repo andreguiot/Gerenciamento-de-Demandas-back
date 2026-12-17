@@ -7,6 +7,7 @@ import {
 } from './fila-juridico.entity';
 
 const HOJE = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date";
+const ORDEM_FILA = 'case when a.antecipado then 0 else 1 end, s.prazo_atendimento, s.criada_em, s.id';
 
 @Injectable()
 export class FilaJuridicoRepository {
@@ -25,6 +26,11 @@ export class FilaJuridicoRepository {
       .join('usuario as u', 'u.id', 's.solicitante_id')
       .join('escopo as e', 'e.id', 's.escopo_id')
       .join('tipo_demanda as t', 't.id', 's.tipo_demanda_id')
+      .joinRaw(`left join lateral (
+        select ajuste.antecipado, ajuste.motivo, ajuste.registrado_em, autor.nome
+        from ajuste_fila ajuste join usuario autor on autor.id = ajuste.atendente_id
+        where ajuste.solicitacao_id = s.id order by ajuste.id desc limit 1
+      ) a on true`)
       .whereIn('s.status', concluidas ? [StatusSolicitacao.Concluida] : STATUS_SOLICITACAO_EM_ABERTO)
       .select<ItemFilaJuridico[]>({
         id: 's.id', status: 's.status', criadaEm: 's.criada_em', tipoDemandaId: 't.id', tipoDemandaNome: 't.nome',
@@ -34,24 +40,32 @@ export class FilaJuridicoRepository {
       })
       .select(
         this.database.raw(`to_char(s.data_limite, 'YYYY-MM-DD') as "dataLimite"`),
+        this.database.raw(`to_char(s.prazo_atendimento, 'YYYY-MM-DD') as "prazoAtendimento"`),
+        this.database.raw(`row_number() over (order by ${ORDEM_FILA})::int as "posicaoFila"`),
+        this.database.raw(`case when a.registrado_em is not null then jsonb_build_object(
+          'antecipado', a.antecipado, 'motivo', a.motivo, 'autor', a.nome, 'registradoEm', a.registrado_em
+        ) end as "ajusteFila"`),
         this.database.raw('p.esforco_estimado_horas::float8 as "esforcoEstimadoHoras"'),
         this.database.raw(`case
-          when s.data_limite is null then ?
-          when s.data_limite < ${HOJE} then ?
-          when s.data_limite = ${HOJE} then ?
-          when s.data_limite < date_trunc('week', ${HOJE}::timestamp) + interval '7 days' then ?
+          when s.prazo_atendimento < ${HOJE} then ?
+          when s.prazo_atendimento = ${HOJE} then ?
+          when s.prazo_atendimento < date_trunc('week', ${HOJE}::timestamp) + interval '7 days' then ?
           else ?
         end as "situacaoPrazo"`, [
-          SituacaoPrazo.SemPrazo, SituacaoPrazo.Vencida, SituacaoPrazo.VenceHoje,
+          SituacaoPrazo.Vencida, SituacaoPrazo.VenceHoje,
           SituacaoPrazo.VenceNestaSemana, SituacaoPrazo.NoPrazo,
         ]),
-      )
-      .orderByRaw('p.prioridade asc nulls last, p.ordem_no_nivel asc, s.criada_em asc, s.id asc');
+      );
+    const fila = this.database.select<ItemFilaJuridico[]>('*').from(consulta.as('fila')).orderBy('posicaoFila');
 
     if (escopoId !== undefined) {
-      consulta.where('s.escopo_id', escopoId);
+      fila.where('escopoId', escopoId);
     }
-    return consulta;
+    return fila;
+  }
+
+  async ajustar(trx: Knex.Transaction, solicitacaoId: string, atendenteId: string, antecipado: boolean, motivo: string) {
+    await trx('ajuste_fila').insert({ solicitacao_id: solicitacaoId, atendente_id: atendenteId, antecipado, motivo });
   }
 
   buscarParaPriorizar(trx: Knex.Transaction, solicitacaoId: string) {

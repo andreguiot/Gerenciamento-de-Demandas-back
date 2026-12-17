@@ -45,6 +45,7 @@ export interface SolicitacaoResumo {
   tipoDemandaNome: string;
   status: StatusSolicitacao;
   dataLimite: string | null;
+  prazoAtendimento: string;
   criadaEm: Date;
 }
 

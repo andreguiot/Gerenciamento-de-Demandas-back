@@ -272,6 +272,7 @@ export class SolicitacoesRepository {
         't.nome as tipoDemandaNome',
         's.status',
         banco.raw(`to_char(s.data_limite, 'YYYY-MM-DD') as "dataLimite"`),
+        banco.raw(`to_char(s.prazo_atendimento, 'YYYY-MM-DD') as "prazoAtendimento"`),
         's.criada_em as criadaEm',
       );
   }

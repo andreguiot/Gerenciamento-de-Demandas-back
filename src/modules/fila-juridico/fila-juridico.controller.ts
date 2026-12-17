@@ -7,6 +7,7 @@ import { UsuarioAtual } from '../../common/decorators/usuario-atual.decorator';
 import { AutenticacaoGuard } from '../../common/guards/autenticacao.guard';
 import type { UsuarioAutenticado } from '../auth/auth.entity';
 import { FiltroFilaDto } from './dto/filtro-fila.dto';
+import { AjustarFilaDto } from './dto/ajustar-fila.dto';
 import { ItemFilaDto } from './dto/item-fila.dto';
 import { PriorizarDto, PriorizacaoRegistradaDto } from './dto/priorizar.dto';
 import { FilaJuridicoService } from './fila-juridico.service';
@@ -46,5 +47,11 @@ export class FilaJuridicoController {
   @ApiConflictResponse({ description: 'Solicitação encerrada ou posição fora da faixa atual do nível.' })
   priorizar(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string, @Body() dto: PriorizarDto) {
     return this.fila.priorizar(usuario, id, dto);
+  }
+
+  @Post(':id/ajustes')
+  @ApiOperation({ summary: 'Antecipar chamado ou restaurar sua ordem automática' })
+  ajustar(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string, @Body() dto: AjustarFilaDto) {
+    return this.fila.ajustar(usuario, id, dto);
   }
 }

@@ -148,7 +148,7 @@ export async function seed(knex: Knex): Promise<void> {
 
     for (const { nome, escoposAutorizados, checklist } of tipos) {
       await trx('tipo_demanda')
-        .insert({ nome, checklist: JSON.stringify(checklist) })
+        .insert({ nome, checklist: JSON.stringify(checklist), prazo_dias_uteis: nome === TIPO_CONTRATO_CLIENTE ? 7 : 10 })
         .onConflict('nome')
         .ignore();
       const tipo_demanda_id = await buscarId(trx, 'tipo_demanda', { nome });

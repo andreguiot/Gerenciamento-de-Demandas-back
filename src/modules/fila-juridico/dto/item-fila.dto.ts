@@ -4,6 +4,11 @@ import { type ItemFilaJuridico, NivelPrioridade, SituacaoPrazo } from '../fila-j
 
 export class ItemFilaDto extends SolicitacaoResumoDto implements ItemFilaJuridico {
   @ApiProperty()
+  posicaoFila!: number;
+
+  @ApiProperty({ type: Object, nullable: true })
+  ajusteFila!: ItemFilaJuridico['ajusteFila'];
+  @ApiProperty()
   solicitanteNome!: string;
 
   @ApiProperty({ example: '2' })

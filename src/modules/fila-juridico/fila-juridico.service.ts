@@ -6,6 +6,7 @@ import { exigirAtendenteJuridico } from '../auth/exigir-atendente-juridico';
 import { STATUS_SOLICITACAO_EM_ABERTO } from '../solicitacoes/solicitacoes.entity';
 import { validarId } from '../solicitacoes/validar-abertura';
 import type { PriorizarDto } from './dto/priorizar.dto';
+import type { AjustarFilaDto } from './dto/ajustar-fila.dto';
 import type { PosicaoFila, Priorizacao } from './fila-juridico.entity';
 import { FilaJuridicoRepository } from './fila-juridico.repository';
 
@@ -21,6 +22,19 @@ export class FilaJuridicoService {
   listarConcluidas(usuario: UsuarioAutenticado) {
     exigirAtendenteJuridico(usuario);
     return this.fila.listar(undefined, true);
+  }
+
+  ajustar(usuario: UsuarioAutenticado, id: string, dto: AjustarFilaDto) {
+    exigirAtendenteJuridico(usuario);
+    const solicitacaoId = validarId(id);
+    return this.fila.reordenar(async (trx) => {
+      const solicitacao = await this.fila.buscarParaPriorizar(trx, solicitacaoId);
+      if (!solicitacao) throw new NotFoundException('Solicitação não encontrada.');
+      if (!STATUS_SOLICITACAO_EM_ABERTO.includes(solicitacao.status)) {
+        throw new ConflictException('Somente solicitações em aberto podem ser ajustadas.');
+      }
+      await this.fila.ajustar(trx, solicitacaoId, usuario.id, dto.antecipado, dto.motivo);
+    });
   }
 
   priorizar(usuario: UsuarioAutenticado, id: string, dto: PriorizarDto) {

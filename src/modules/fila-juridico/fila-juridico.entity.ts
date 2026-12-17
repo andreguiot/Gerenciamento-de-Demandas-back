@@ -16,6 +16,8 @@ export enum SituacaoPrazo {
 }
 
 export interface ItemFilaJuridico extends SolicitacaoResumo {
+  posicaoFila: number;
+  ajusteFila: { antecipado: boolean; motivo: string; autor: string; registradoEm: string } | null;
   solicitanteNome: string;
   escopoId: string;
   escopoNome: string;

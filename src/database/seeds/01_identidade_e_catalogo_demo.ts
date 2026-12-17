@@ -387,6 +387,12 @@ async function popularSolicitacoesDemo(trx: Knex.Transaction): Promise<void> {
       ? trx.raw("(CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date + ?::integer", [item.offsetDataLimite])
       : null;
 
+    const atualizadaEm = item.status === 'EM_ANALISE'
+      ? trx.raw("CURRENT_TIMESTAMP - interval '2 days'")
+      : item.status === 'AGUARDANDO_SOLICITANTE'
+        ? trx.raw("CURRENT_TIMESTAMP - interval '6 hours'")
+        : criadaEm;
+
     const [{ id }] = await trx('solicitacao').insert({
       tipo_demanda_id: tipoDemandaId,
       solicitante_id: solicitanteId,
@@ -398,7 +404,7 @@ async function popularSolicitacoesDemo(trx: Knex.Transaction): Promise<void> {
       pendencia: item.pendencia ?? null,
       conversa_aberta: item.status === 'AGUARDANDO_SOLICITANTE',
       criada_em: criadaEm,
-      atualizada_em: criadaEm,
+      atualizada_em: atualizadaEm,
       cancelada_em: item.status === 'CANCELADA_PELO_SOLICITANTE' ? trx.fn.now() : null,
     }).returning<{ id: string }[]>('id');
 

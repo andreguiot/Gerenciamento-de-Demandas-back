@@ -81,6 +81,9 @@ export class SolicitacaoResumoDto implements SolicitacaoResumo {
 
   @ApiProperty()
   criadaEm!: Date;
+
+  @ApiProperty()
+  atualizadaEm!: Date;
 }
 
 class AtendimentoJuridicoDto implements AtendimentoJuridico {
@@ -116,9 +119,6 @@ export class SolicitacaoDetalheDto extends SolicitacaoResumoDto implements Solic
 
   @ApiProperty({ type: String, nullable: true })
   pendencia!: string | null;
-
-  @ApiProperty()
-  atualizadaEm!: Date;
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   canceladaEm!: Date | null;

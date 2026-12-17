@@ -35,7 +35,6 @@ const COLUNAS_DETALHE = {
   dadosFormulario: 's.dados_formulario',
   respostasChecklist: 's.respostas_checklist',
   pendencia: 's.pendencia',
-  atualizadaEm: 's.atualizada_em',
   canceladaEm: 's.cancelada_em',
 };
 
@@ -278,6 +277,7 @@ export class SolicitacoesRepository {
         banco.raw(`to_char(s.data_limite, 'YYYY-MM-DD') as "dataLimite"`),
         banco.raw(`to_char(s.prazo_atendimento, 'YYYY-MM-DD') as "prazoAtendimento"`),
         's.criada_em as criadaEm',
+        's.atualizada_em as atualizadaEm',
       );
   }
 

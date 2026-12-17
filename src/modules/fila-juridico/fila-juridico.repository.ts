@@ -33,7 +33,7 @@ export class FilaJuridicoRepository {
       ) a on true`)
       .whereIn('s.status', concluidas ? [StatusSolicitacao.Concluida] : STATUS_SOLICITACAO_EM_ABERTO)
       .select<ItemFilaJuridico[]>({
-        id: 's.id', status: 's.status', criadaEm: 's.criada_em', tipoDemandaId: 't.id', tipoDemandaNome: 't.nome',
+        id: 's.id', status: 's.status', criadaEm: 's.criada_em', atualizadaEm: 's.atualizada_em', tipoDemandaId: 't.id', tipoDemandaNome: 't.nome',
         escopoId: 'e.id', escopoNome: 'e.nome', solicitanteNome: 'u.nome',
         prioridade: 'p.prioridade', ordemNoNivel: 'p.ordem_no_nivel', justificativa: 'p.justificativa',
         atendenteId: 'p.atendente_id', priorizadaEm: 'p.registrada_em',

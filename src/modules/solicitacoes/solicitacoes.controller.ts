@@ -16,6 +16,7 @@ import { EnviarComplementoDto } from './dto/complemento-solicitante.dto';
 import { SolicitacaoDetalheDto, SolicitacaoResumoDto } from './dto/solicitacao-resposta.dto';
 import { respostaAnexo } from './resposta-anexo';
 import { SolicitacoesService } from './solicitacoes.service';
+import { obterEscopoSolicitante } from '../auth/escopo-solicitante';
 import { eventosConversa } from './conversa-eventos';
 
 @Controller('solicitacoes')
@@ -69,7 +70,7 @@ export class SolicitacoesController {
   @Sse('conversas/eventos')
   acompanharConversas(@UsuarioAtual() usuario: UsuarioAutenticado) {
     this.solicitacoes.validarSolicitante(usuario);
-    return eventosConversa();
+    return eventosConversa({ usuarioId: usuario.id, escopoId: obterEscopoSolicitante(usuario) });
   }
 
   @Get('conversas')
@@ -97,7 +98,7 @@ export class SolicitacoesController {
   @Sse(':id/conversa/eventos')
   async acompanharConversa(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
     await this.solicitacoes.detalhar(usuario, id);
-    return eventosConversa(id);
+    return eventosConversa({ id, usuarioId: usuario.id, escopoId: obterEscopoSolicitante(usuario) });
   }
 
   @Get(':id')
@@ -170,3 +171,4 @@ export class SolicitacoesController {
     return respostaAnexo(anexo);
   }
 }
+

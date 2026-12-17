@@ -32,7 +32,7 @@ export class AndamentoJuridicoController {
   @Sse('conversas/eventos')
   acompanharConversas(@UsuarioAtual() usuario: UsuarioAutenticado) {
     this.andamento.validarAtendente(usuario);
-    return eventosConversa();
+    return eventosConversa({});
   }
 
   @Get('conversas')
@@ -56,7 +56,7 @@ export class AndamentoJuridicoController {
   @Sse(':id/conversa/eventos')
   async acompanharConversa(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
     await this.andamento.detalhar(usuario, id);
-    return eventosConversa(id);
+    return eventosConversa({ id });
   }
 
   @Get(':id')
@@ -155,3 +155,4 @@ export class AndamentoJuridicoController {
     return respostaAnexo(await this.solicitacoes.baixarAnexoParaJuridico(usuario, id, anexoId));
   }
 }
+

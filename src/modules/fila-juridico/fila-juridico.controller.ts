@@ -34,7 +34,7 @@ export class FilaJuridicoController {
   @ApiOperation({ summary: 'Consultar demandas jurídicas concluídas' })
   @ApiOkResponse({ type: [ItemFilaDto] })
   listarConcluidas(@UsuarioAtual() usuario: UsuarioAutenticado) {
-    return this.fila.listar(usuario, undefined, true);
+    return this.fila.listarConcluidas(usuario);
   }
 
   @Post(':id/priorizacoes')

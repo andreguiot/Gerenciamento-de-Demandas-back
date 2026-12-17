@@ -13,9 +13,14 @@ import { FilaJuridicoRepository } from './fila-juridico.repository';
 export class FilaJuridicoService {
   constructor(private readonly fila: FilaJuridicoRepository) {}
 
-  listar(usuario: UsuarioAutenticado, escopoId?: string, concluidas = false) {
+  listar(usuario: UsuarioAutenticado, escopoId?: string) {
     exigirAtendenteJuridico(usuario);
-    return this.fila.listar(escopoId === undefined ? undefined : validarId(escopoId), concluidas);
+    return this.fila.listar(escopoId === undefined ? undefined : validarId(escopoId));
+  }
+
+  listarConcluidas(usuario: UsuarioAutenticado) {
+    exigirAtendenteJuridico(usuario);
+    return this.fila.listar(undefined, true);
   }
 
   priorizar(usuario: UsuarioAutenticado, id: string, dto: PriorizarDto) {

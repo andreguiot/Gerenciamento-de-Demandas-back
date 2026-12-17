@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Header, HttpCode, Param, Patch, Post, UploadedFiles, UseGuards, UseInterceptors,
+  Body, Controller, Get, Header, HttpCode, Param, Patch, Post, Sse, UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
@@ -16,6 +16,7 @@ import { EnviarComplementoDto } from './dto/complemento-solicitante.dto';
 import { SolicitacaoDetalheDto, SolicitacaoResumoDto } from './dto/solicitacao-resposta.dto';
 import { respostaAnexo } from './resposta-anexo';
 import { SolicitacoesService } from './solicitacoes.service';
+import { eventosConversa } from './conversa-eventos';
 
 @Controller('solicitacoes')
 @UseGuards(AutenticacaoGuard)
@@ -85,6 +86,12 @@ export class SolicitacoesController {
   @ApiOperation({ summary: 'Marcar uma notificação própria como lida' })
   lerNotificacao(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
     return this.solicitacoes.lerNotificacao(usuario, id);
+  }
+
+  @Sse(':id/conversa/eventos')
+  async acompanharConversa(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
+    await this.solicitacoes.detalhar(usuario, id);
+    return eventosConversa(id);
   }
 
   @Get(':id')

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Patch, Post, Sse, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse, ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse,
   ApiOkResponse, ApiOperation,
@@ -14,6 +14,7 @@ import { RegistrarDependenciaDto, ResolverDependenciaDto } from './dto/dependenc
 import { SolicitacaoDetalheJuridicoDto } from './dto/solicitacao-resposta.dto';
 import { respostaAnexo } from './resposta-anexo';
 import { SolicitacoesService } from './solicitacoes.service';
+import { eventosConversa } from './conversa-eventos';
 
 @Controller('juridico/solicitacoes')
 @UseGuards(AutenticacaoGuard)
@@ -38,6 +39,12 @@ export class AndamentoJuridicoController {
   @Header('Cache-Control', 'no-store')
   lerMensagem(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('mensagemId') id: string) {
     return this.andamento.lerMensagem(usuario, id);
+  }
+
+  @Sse(':id/conversa/eventos')
+  async acompanharConversa(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
+    await this.andamento.detalhar(usuario, id);
+    return eventosConversa(id);
   }
 
   @Get(':id')

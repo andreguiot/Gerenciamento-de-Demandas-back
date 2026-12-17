@@ -29,6 +29,14 @@ export class FilaJuridicoController {
     return this.fila.listar(usuario, filtro.escopoId);
   }
 
+  @Get('concluidas')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Consultar demandas jurídicas concluídas' })
+  @ApiOkResponse({ type: [ItemFilaDto] })
+  listarConcluidas(@UsuarioAtual() usuario: UsuarioAutenticado) {
+    return this.fila.listar(usuario, undefined, true);
+  }
+
   @Post(':id/priorizacoes')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Definir ou ajustar prioridade, posição e esforço de uma demanda' })

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Knex } from 'knex';
 import { KNEX } from '../../database/database.module';
-import { STATUS_SOLICITACAO_EM_ABERTO, type StatusSolicitacao } from '../solicitacoes/solicitacoes.entity';
+import { STATUS_SOLICITACAO_EM_ABERTO, StatusSolicitacao } from '../solicitacoes/solicitacoes.entity';
 import {
   type ItemFilaJuridico, type NivelPrioridade, type PosicaoFila, type Priorizacao, SituacaoPrazo,
 } from './fila-juridico.entity';
@@ -20,12 +20,12 @@ export class FilaJuridicoRepository {
     }, { isolationLevel: 'read committed' });
   }
 
-  listar(escopoId?: string): Promise<ItemFilaJuridico[]> {
+  listar(escopoId?: string, concluidas = false): Promise<ItemFilaJuridico[]> {
     const consulta = this.comPriorizacaoAtual(this.database)
       .join('usuario as u', 'u.id', 's.solicitante_id')
       .join('escopo as e', 'e.id', 's.escopo_id')
       .join('tipo_demanda as t', 't.id', 's.tipo_demanda_id')
-      .whereIn('s.status', STATUS_SOLICITACAO_EM_ABERTO)
+      .whereIn('s.status', concluidas ? [StatusSolicitacao.Concluida] : STATUS_SOLICITACAO_EM_ABERTO)
       .select<ItemFilaJuridico[]>({
         id: 's.id', status: 's.status', criadaEm: 's.criada_em', tipoDemandaId: 't.id', tipoDemandaNome: 't.nome',
         escopoId: 'e.id', escopoNome: 'e.nome', solicitanteNome: 'u.nome',

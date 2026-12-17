@@ -15,8 +15,10 @@ const casos = [
 async function prepararDemonstracao() {
   const config = createKnexConfig();
   const banco = new URL(String(config.connection));
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(banco.hostname)) {
-    throw new Error('O seed de prazos só pode rodar no PostgreSQL local.');
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(banco.hostname);
+  const destino = `${banco.hostname}${banco.pathname}`;
+  if (!local && process.env.DEMO_PRAZOS_DESTINO !== destino) {
+    throw new Error('Para executar no banco remoto de demonstração, confirme host/nome-do-banco em DEMO_PRAZOS_DESTINO.');
   }
 
   const db = knex(config);

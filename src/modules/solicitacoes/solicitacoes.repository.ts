@@ -43,6 +43,10 @@ const COLUNAS_DETALHE = {
 export class SolicitacoesRepository {
   constructor(@Inject(KNEX) private readonly database: Knex) {}
 
+  get conexao(): Knex {
+    return this.database;
+  }
+
   emTransacao<T>(operacao: (trx: Knex.Transaction) => Promise<T>, config?: Knex.TransactionConfig): Promise<T> {
     return this.database.transaction(operacao, config);
   }

@@ -91,7 +91,7 @@ export class SolicitacoesService {
           if (anexos.length === 0) {
             return [];
           }
-          storage ??= await this.acessarStorage(abrirArmazenamentoAnexos);
+          storage ??= await this.acessarStorage(() => abrirArmazenamentoAnexos(this.solicitacoes.conexao));
           return this.enviarAnexos(storage, anexos, chavesTentadas);
         });
         if (!solicitacao) {
@@ -178,7 +178,7 @@ export class SolicitacoesService {
 
     const { caminhoArmazenamento, ...metadados } = anexo;
     const conteudo = await this.acessarStorage(async () => {
-      const storage = await abrirArmazenamentoAnexos();
+      const storage = await abrirArmazenamentoAnexos(this.solicitacoes.conexao);
       const arquivo = await storage.baixar(caminhoArmazenamento);
       if (arquivo.length !== anexo.tamanhoBytes) {
         throw new Error('O tamanho do anexo diverge do registro no banco.');

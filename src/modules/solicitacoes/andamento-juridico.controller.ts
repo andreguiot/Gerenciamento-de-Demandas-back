@@ -28,6 +28,18 @@ export class AndamentoJuridicoController {
     private readonly andamento: AndamentoJuridicoService,
   ) {}
 
+  @Get('notificacoes/mensagens')
+  @Header('Cache-Control', 'no-store')
+  listarMensagens(@UsuarioAtual() usuario: UsuarioAutenticado) {
+    return this.andamento.listarMensagens(usuario);
+  }
+
+  @Patch('notificacoes/mensagens/:mensagemId')
+  @Header('Cache-Control', 'no-store')
+  lerMensagem(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('mensagemId') id: string) {
+    return this.andamento.lerMensagem(usuario, id);
+  }
+
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Consultar o detalhe de uma demanda pelo Jurídico' })

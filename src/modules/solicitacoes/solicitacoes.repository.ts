@@ -93,12 +93,35 @@ export class SolicitacoesRepository {
       .orderBy([{ column: 's.criada_em', order: 'desc' }, { column: 's.id', order: 'desc' }]);
   }
 
+  listarConversas(dono: DonoSolicitacao) {
+    return this.consultaSolicitacoes(this.database).where(this.filtroDono(dono))
+      .where((query) => query.where('s.conversa_aberta', true).orWhereExists(
+        this.database('evento_solicitacao as e').select(this.database.raw('1'))
+          .whereRaw('e.solicitacao_id = s.id').whereNotNull('e.mensagem'),
+      ))
+      .select('s.conversa_aberta as conversaAberta')
+      .orderBy('s.id', 'desc');
+  }
+
   listarNotificacoes(dono: DonoSolicitacao) {
     return this.database('evento_solicitacao as ev')
       .join('solicitacao as s', 's.id', 'ev.solicitacao_id').where(this.filtroDono(dono))
       .whereNull('ev.lido_em').orderBy('ev.id', 'desc').limit(50)
       .select('ev.id', 'ev.solicitacao_id as solicitacaoId', 'ev.status',
         'ev.mensagem', 'ev.ocorrido_em as ocorridoEm');
+  }
+
+  listarMensagensJuridico(usuarioId: string) {
+    return this.database('resposta_solicitante as r')
+      .joinRaw('left join leitura_mensagem_juridico as l on l.resposta_id = r.id and l.usuario_id = ?', [usuarioId])
+      .whereNull('l.usuario_id').orderBy('r.id', 'desc').limit(50)
+      .select('r.id', 'r.solicitacao_id as solicitacaoId', 'r.texto as mensagem', 'r.enviado_em as ocorridoEm');
+  }
+
+  async lerMensagemJuridico(usuarioId: string, respostaId: string) {
+    await this.database('leitura_mensagem_juridico')
+      .insert({ usuario_id: usuarioId, resposta_id: respostaId })
+      .onConflict(['resposta_id', 'usuario_id']).ignore();
   }
 
   async lerNotificacao(dono: DonoSolicitacao, id: string) {

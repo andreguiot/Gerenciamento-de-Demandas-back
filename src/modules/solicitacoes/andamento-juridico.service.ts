@@ -23,6 +23,16 @@ export class AndamentoJuridicoService {
     });
   }
 
+  listarMensagens(usuario: UsuarioAutenticado) {
+    exigirAtendenteJuridico(usuario);
+    return this.solicitacoes.listarMensagensJuridico(usuario.id);
+  }
+
+  lerMensagem(usuario: UsuarioAutenticado, id: string) {
+    exigirAtendenteJuridico(usuario);
+    return this.solicitacoes.lerMensagemJuridico(usuario.id, validarId(id));
+  }
+
   iniciarAnalise(usuario: UsuarioAutenticado, id: string) {
     return this.alterarAndamento(usuario, id, async (trx, solicitacaoId, status) => {
       if (status === StatusSolicitacao.EmAnalise) {

@@ -65,6 +65,13 @@ export class SolicitacoesController {
     return this.solicitacoes.listar(usuario);
   }
 
+  @Get('conversas')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Listar conversas dos próprios pedidos' })
+  listarConversas(@UsuarioAtual() usuario: UsuarioAutenticado) {
+    return this.solicitacoes.listarConversas(usuario);
+  }
+
   @Get('notificacoes')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Listar mudanças de status ainda não lidas nos próprios pedidos' })

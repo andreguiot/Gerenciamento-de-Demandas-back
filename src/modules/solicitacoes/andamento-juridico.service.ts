@@ -40,7 +40,17 @@ export class AndamentoJuridicoService {
       if (status !== StatusSolicitacao.EmAnalise) {
         throw new ConflictException('Somente uma solicitação em análise pode aguardar o solicitante.');
       }
+      await this.solicitacoes.definirConversa(trx, solicitacaoId, true);
       await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.AguardandoSolicitante, pendencia);
+    });
+  }
+
+  encerrarConversa(usuario: UsuarioAutenticado, id: string) {
+    return this.alterarAndamento(usuario, id, async (trx, solicitacaoId, status) => {
+      await this.solicitacoes.definirConversa(trx, solicitacaoId, false);
+      if (status === StatusSolicitacao.AguardandoSolicitante) {
+        await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.EmAnalise, null);
+      }
     });
   }
 

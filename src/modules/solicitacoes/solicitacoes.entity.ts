@@ -63,6 +63,7 @@ export interface AtendimentoJuridico {
 }
 
 export interface SolicitacaoDetalhe extends SolicitacaoResumo {
+  conversaAberta: boolean;
   dadosFormulario: Record<string, string>;
   respostasChecklist: RespostaChecklist[];
   pendencia: string | null;

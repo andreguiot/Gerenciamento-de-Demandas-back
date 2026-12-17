@@ -59,6 +59,14 @@ export class AndamentoJuridicoController {
     return this.andamento.pedirComplemento(usuario, id, dto.pendencia);
   }
 
+  @Patch(':id/conversa/encerramento')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Encerrar a conversa do ticket' })
+  @ApiOkResponse({ type: SolicitacaoDetalheJuridicoDto })
+  encerrarConversa(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
+    return this.andamento.encerrarConversa(usuario, id);
+  }
+
   @Post(':id/dependencias')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Registrar uma pendência de outra área' })

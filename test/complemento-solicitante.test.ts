@@ -32,6 +32,7 @@ test('complemento só aceita o autor do pedido em espera e registra texto ou ane
   };
   const trx = {} as Knex.Transaction;
   let status = StatusSolicitacao.Recebida;
+  let conversaAberta = false;
   t.mock.method(AuthService.prototype, 'autenticarToken', async () => usuario);
   t.mock.method(
     SolicitacoesRepository.prototype, 'emTransacao', (operacao: (trx: Knex.Transaction) => unknown) => operacao(trx),
@@ -39,7 +40,7 @@ test('complemento só aceita o autor do pedido em espera e registra texto ou ane
   const bloquear = t.mock.method(
     SolicitacoesRepository.prototype, 'bloquearStatus',
     async (_trx: Knex.Transaction, _id: string, dono: { usuarioId: string; escopoId: string }) =>
-      dono.usuarioId === '1' && dono.escopoId === '2' ? { status } : undefined,
+      dono.usuarioId === '1' && dono.escopoId === '2' ? { status, conversaAberta } : undefined,
   );
   t.mock.method(SolicitacoesRepository.prototype, 'detalhar', async () => ({ id: '5', status }));
   const novaResposta = t.mock.method(
@@ -77,6 +78,7 @@ test('complemento só aceita o autor do pedido em espera e registra texto ou ane
   assert.equal((await complementar('   ')).status, 400);
   assert.equal((await complementar('Texto')).status, 409);
   status = StatusSolicitacao.AguardandoSolicitante;
+  conversaAberta = true;
   usuario.id = '2';
   assert.equal((await complementar(undefined, '%PDF-1.7')).status, 404);
   assert.deepEqual(await readdir(diretorio), []);
@@ -89,11 +91,14 @@ test('complemento só aceita o autor do pedido em espera e registra texto ou ane
   assert.deepEqual(novaResposta.mock.calls[0].arguments, [trx, '5', '1', 'Confirmação em texto.', []]);
   assert.deepEqual(atualizar.mock.calls[0].arguments, [trx, '5', StatusSolicitacao.EmAnalise, null]);
   assert.deepEqual(bloquear.mock.calls.at(-1)?.arguments, [trx, '5', { usuarioId: '1', escopoId: '2' }]);
-  assert.equal((await complementar('Envio repetido')).status, 409);
+  assert.equal((await complementar('Envio repetido')).status, 201);
+  conversaAberta = false;
+  assert.equal((await complementar('Conversa encerrada')).status, 409);
 
   status = StatusSolicitacao.AguardandoSolicitante;
+  conversaAberta = true;
   assert.equal((await complementar(undefined, '%PDF-1.7')).status, 201);
-  const [transacao, id, autor, mensagem, anexos] = novaResposta.mock.calls[1].arguments;
+  const [transacao, id, autor, mensagem, anexos] = novaResposta.mock.calls[2].arguments;
   assert.deepEqual([transacao, id, autor, mensagem], [trx, '5', '1', null]);
   assert.equal(anexos[0].nomeArquivo, 'documento.pdf');
   assert.equal(anexos[0].tamanhoBytes, 8);

@@ -65,12 +65,14 @@ export class SolicitacoesService {
       if (!solicitacao) {
         throw new NotFoundException('Solicitação não encontrada.');
       }
-      if (solicitacao.status !== StatusSolicitacao.AguardandoSolicitante) {
-        throw new ConflictException('A solicitação precisa estar aguardando um complemento do solicitante.');
+      if (!solicitacao.conversaAberta) {
+        throw new ConflictException('A conversa está encerrada.');
       }
       const anexos = await enviar(validarAnexos(arquivos, false));
       await this.solicitacoes.registrarComplemento(trx, solicitacaoId, dono.usuarioId, mensagem, anexos);
-      await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.EmAnalise, null);
+      if (solicitacao.status === StatusSolicitacao.AguardandoSolicitante) {
+        await this.solicitacoes.atualizarAndamento(trx, solicitacaoId, StatusSolicitacao.EmAnalise, null);
+      }
       return this.solicitacoes.detalhar(dono, solicitacaoId, trx);
     });
   }

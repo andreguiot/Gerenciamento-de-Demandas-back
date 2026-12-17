@@ -31,6 +31,7 @@ interface NovaSolicitacao extends DonoSolicitacao {
 type DetalheSemConteudo = Omit<SolicitacaoDetalhe, 'anexos' | 'complementos' | 'atendimento' | 'mensagensJuridico'>;
 
 const COLUNAS_DETALHE = {
+  conversaAberta: 's.conversa_aberta',
   dadosFormulario: 's.dados_formulario',
   respostasChecklist: 's.respostas_checklist',
   pendencia: 's.pendencia',
@@ -124,7 +125,11 @@ export class SolicitacoesRepository {
     if (dono) {
       consulta.where(this.filtroDono(dono));
     }
-    return consulta.first<{ status: StatusSolicitacao } | undefined>('s.status');
+    return consulta.first<{ status: StatusSolicitacao; conversaAberta: boolean } | undefined>('s.status', 's.conversa_aberta as conversaAberta');
+  }
+
+  async definirConversa(trx: Knex.Transaction, id: string, aberta: boolean) {
+    await trx('solicitacao').where({ id }).update({ conversa_aberta: aberta });
   }
 
   async atualizarAndamento(trx: Knex.Transaction, id: string, status: StatusSolicitacao, pendencia: string | null) {

@@ -103,6 +103,8 @@ class MensagemJuridicoDto implements MensagemJuridico {
 }
 
 export class SolicitacaoDetalheDto extends SolicitacaoResumoDto implements SolicitacaoDetalhe {
+  @ApiProperty()
+  conversaAberta!: boolean;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   dadosFormulario!: Record<string, string>;
 

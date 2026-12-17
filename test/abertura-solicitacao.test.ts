@@ -4,7 +4,8 @@ import { BadRequestException, PayloadTooLargeException, UnsupportedMediaTypeExce
 import { MAX_BYTES_ANEXO, validarAnexos } from '../src/modules/solicitacoes/anexos-abertura';
 import { validarChecklist, validarFormulario, validarId } from '../src/modules/solicitacoes/validar-abertura';
 import {
-  formulariosPorTipo, TIPO_CONTRATO_CLIENTE, TIPO_REVISAO_FORNECEDOR,
+  formulariosPorTipo, TIPO_ANALISE_REGULATORIA, TIPO_ATO_SOCIETARIO, TIPO_CONTRATO_CLIENTE,
+  TIPO_PARECER_TRABALHISTA, TIPO_REVISAO_FORNECEDOR,
 } from '../src/modules/tipos-demanda/formularios';
 
 const fornecedor = {
@@ -39,6 +40,41 @@ test('formulário de cliente permite envio sem prazo e rejeita campos de outro t
   };
   assert.deepEqual(validarFormulario(formulario, dados), dados);
   assert.throws(() => validarFormulario(formulario, fornecedor), BadRequestException);
+});
+
+test('novos tipos por escopo validam campos específicos, datas e CNPJ', () => {
+  const trabalhista = formulariosPorTipo.get(TIPO_PARECER_TRABALHISTA)!;
+  assert.deepEqual(validarFormulario(trabalhista, {
+    colaborador: 'Analista Pleno',
+    tipo_situacao: 'Rescisão sem justa causa',
+    resumo_caso: 'Revisão de verbas e aviso prévio.',
+    data_prevista: '2026-12-28',
+  }), {
+    colaborador: 'Analista Pleno',
+    tipo_situacao: 'Rescisão sem justa causa',
+    resumo_caso: 'Revisão de verbas e aviso prévio.',
+    data_prevista: '2026-12-28',
+  });
+
+  const regulatoria = formulariosPorTipo.get(TIPO_ANALISE_REGULATORIA)!;
+  assert.deepEqual(validarFormulario(regulatoria, {
+    processo_ou_norma: 'Fluxo de onboarding · LGPD',
+    descricao_risco: 'Compartilhamento de dados cadastrais com parceiro.',
+    responsavel_area: 'Coordenação de Compliance',
+  }), {
+    processo_ou_norma: 'Fluxo de onboarding · LGPD',
+    descricao_risco: 'Compartilhamento de dados cadastrais com parceiro.',
+    responsavel_area: 'Coordenação de Compliance',
+  });
+
+  const societario = formulariosPorTipo.get(TIPO_ATO_SOCIETARIO)!;
+  assert.equal(validarFormulario(societario, {
+    razao_social: 'Empresa do Grupo Ltda',
+    cnpj: '12.ABC.345/01DE-99',
+    finalidade_ato: 'Outorga de poderes bancários.',
+    outorgado: 'Diretoria Financeira',
+    data_validade: '2027-12-31',
+  }).cnpj, '12ABC34501DE99');
 });
 
 test('checklist preserva texto e o valor falso quando a pergunta admite não', () => {

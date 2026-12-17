@@ -1,7 +1,13 @@
 import type { Knex } from 'knex';
 import { Papel } from '../../modules/auth/auth.entity';
 import { gerarHashSenha } from '../../modules/auth/password';
-import { TIPO_CONTRATO_CLIENTE, TIPO_REVISAO_FORNECEDOR } from '../../modules/tipos-demanda/formularios';
+import {
+  TIPO_ANALISE_REGULATORIA,
+  TIPO_ATO_SOCIETARIO,
+  TIPO_CONTRATO_CLIENTE,
+  TIPO_PARECER_TRABALHISTA,
+  TIPO_REVISAO_FORNECEDOR,
+} from '../../modules/tipos-demanda/formularios';
 import type { PerguntaChecklist } from '../../modules/tipos-demanda/tipos-demanda.entity';
 
 const escopos = {
@@ -47,26 +53,26 @@ const contas: {
     papeis: [Papel.Solicitante, Papel.AtendenteJuridico],
   },
   {
-    nome: 'Solicitante de teste · Compliance',
-    email: 'compliance.teste@example.com',
+    nome: 'Solicitante Compliance',
+    email: 'compliance@gmail.com',
     escopo: 'COMPLIANCE',
     papeis: [Papel.Solicitante],
   },
   {
-    nome: 'Solicitante de teste · Comercial',
-    email: 'comercial.teste@example.com',
+    nome: 'Solicitante Comercial',
+    email: 'comercial@gmail.com',
     escopo: 'COMERCIAL',
     papeis: [Papel.Solicitante],
   },
   {
-    nome: 'Solicitante de teste · Operações',
-    email: 'operacoes.teste@example.com',
+    nome: 'Solicitante Operações',
+    email: 'operacoes@gmail.com',
     escopo: 'OPERACOES',
     papeis: [Papel.Solicitante],
   },
   {
-    nome: 'Solicitante de teste · Empresa de teste',
-    email: 'empresa.teste@example.com',
+    nome: 'Solicitante Empresa',
+    email: 'empresa@gmail.com',
     escopo: 'EMPRESA',
     papeis: [Papel.Solicitante],
   },
@@ -74,12 +80,14 @@ const contas: {
 
 const tipos: {
   nome: string;
+  prazoDiasUteis: number;
   escoposAutorizados: EscopoDemo[];
   checklist: PerguntaChecklist[];
 }[] = [
   {
     nome: TIPO_REVISAO_FORNECEDOR,
-    escoposAutorizados: ['RH', 'FINANCEIRO', 'JURIDICO'],
+    prazoDiasUteis: 10,
+    escoposAutorizados: ['RH', 'FINANCEIRO', 'OPERACOES', 'EMPRESA', 'JURIDICO'],
     checklist: [
       {
         codigo: 'aprovacao_gestor',
@@ -97,13 +105,71 @@ const tipos: {
   },
   {
     nome: TIPO_CONTRATO_CLIENTE,
-    escoposAutorizados: ['FINANCEIRO'],
+    prazoDiasUteis: 7,
+    escoposAutorizados: ['COMERCIAL', 'FINANCEIRO'],
     checklist: [
       {
         codigo: 'condicoes_aprovadas',
         texto: 'As condições comerciais foram aprovadas?',
         obrigatoria: true,
         exigeConfirmacao: true,
+      },
+    ],
+  },
+  {
+    nome: TIPO_PARECER_TRABALHISTA,
+    prazoDiasUteis: 5,
+    escoposAutorizados: ['RH'],
+    checklist: [
+      {
+        codigo: 'aprovacao_lideranca',
+        texto: 'A liderança da área está ciente da solicitação?',
+        obrigatoria: true,
+        exigeConfirmacao: true,
+      },
+      {
+        codigo: 'historico_disciplinar',
+        texto: 'Há advertências ou histórico disciplinar registrado?',
+        obrigatoria: true,
+        exigeConfirmacao: false,
+      },
+    ],
+  },
+  {
+    nome: TIPO_ANALISE_REGULATORIA,
+    prazoDiasUteis: 7,
+    escoposAutorizados: ['COMPLIANCE', 'OPERACOES'],
+    checklist: [
+      {
+        codigo: 'envolve_dados_pessoais',
+        texto: 'O processo envolve tratamento de dados pessoais (LGPD)?',
+        obrigatoria: true,
+        exigeConfirmacao: false,
+      },
+      {
+        codigo: 'avaliacao_inicial_area',
+        texto: 'A área já mapeou o fluxo operacional antes de acionar o Jurídico?',
+        obrigatoria: true,
+        exigeConfirmacao: true,
+      },
+    ],
+  },
+  {
+    nome: TIPO_ATO_SOCIETARIO,
+    prazoDiasUteis: 10,
+    escoposAutorizados: ['EMPRESA', 'FINANCEIRO'],
+    checklist: [
+      {
+        codigo: 'aprovacao_diretoria',
+        texto: 'A diretoria ou sócio administrador aprovou a solicitação?',
+        obrigatoria: true,
+        exigeConfirmacao: true,
+      },
+      {
+        codigo: 'procuracao_vigente',
+        texto: 'Já existe procuração vigente para esta finalidade?',
+        obrigatoria: true,
+        exigeConfirmacao: false,
       },
     ],
   },
@@ -124,8 +190,8 @@ async function buscarId(
 
 export async function seed(knex: Knex): Promise<void> {
   const senha = process.env.DEMO_SEED_PASSWORD;
-  if (!senha || senha.trim().length < 12 || senha.length > 256) {
-    throw new Error('Configure DEMO_SEED_PASSWORD com 12 a 256 caracteres para criar as contas locais.');
+  if (!senha || senha.trim().length < 8 || senha.length > 256) {
+    throw new Error('Configure DEMO_SEED_PASSWORD com 8 a 256 caracteres para criar as contas de demonstração.');
   }
 
   const usuarios = await Promise.all(contas.map(async ({ nome, email }) => ({
@@ -136,7 +202,7 @@ export async function seed(knex: Knex): Promise<void> {
 
   await knex.transaction(async (trx) => {
     await trx('escopo').insert(Object.values(escopos)).onConflict(['tipo', 'nome']).ignore();
-    await trx('usuario').insert(usuarios).onConflict('email').ignore();
+    await trx('usuario').insert(usuarios).onConflict('email').merge(['nome', 'senha_hash']);
     for (const conta of contas) {
       const usuario_id = await buscarId(trx, 'usuario', { email: conta.email });
       const escopo_id = await buscarId(trx, 'escopo', escopos[conta.escopo]);
@@ -146,11 +212,11 @@ export async function seed(knex: Knex): Promise<void> {
         .ignore();
     }
 
-    for (const { nome, escoposAutorizados, checklist } of tipos) {
+    for (const { nome, prazoDiasUteis, escoposAutorizados, checklist } of tipos) {
       await trx('tipo_demanda')
-        .insert({ nome, checklist: JSON.stringify(checklist), prazo_dias_uteis: nome === TIPO_CONTRATO_CLIENTE ? 7 : 10 })
+        .insert({ nome, checklist: JSON.stringify(checklist), prazo_dias_uteis: prazoDiasUteis })
         .onConflict('nome')
-        .ignore();
+        .merge({ checklist: JSON.stringify(checklist), prazo_dias_uteis: prazoDiasUteis });
       const tipo_demanda_id = await buscarId(trx, 'tipo_demanda', { nome });
       for (const escopo of escoposAutorizados) {
         const escopo_id = await buscarId(trx, 'escopo', escopos[escopo]);

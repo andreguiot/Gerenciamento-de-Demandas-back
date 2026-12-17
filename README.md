@@ -8,7 +8,7 @@ API NestJS do protótipo Alocc, com PostgreSQL e Knex. O frontend React será ex
 2. Gere um segredo com `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` e preencha `JWT_SECRET` no `.env`.
 3. Execute `docker compose up -d postgres` ou configure `DATABASE_URL` para sua instância PostgreSQL.
 4. Execute `pnpm install` e `pnpm db:migrate` para criar as tabelas.
-5. Para usar o ambiente de demonstração, configure `DEMO_SEED_PASSWORD` no `.env` com 12 a 256 caracteres e execute `pnpm db:seed` no banco local.
+5. Para usar o ambiente de demonstração, configure `DEMO_SEED_PASSWORD` no `.env` com 8 a 256 caracteres e execute `pnpm db:seed` no banco local.
 6. Inicie a API com `pnpm dev`. Acesse `http://localhost:3000/health` para verificar a conexão com o banco.
 
 O CORS usa `FRONTEND_ORIGIN`, com padrão local `http://localhost:5173`.

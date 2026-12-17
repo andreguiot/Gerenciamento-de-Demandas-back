@@ -9,7 +9,7 @@ export class TiposDemandaRepository {
 
   listarAtivosPorEscopo(escopoId: string): Promise<TipoDemandaCatalogo[]> {
     return this.consultaPorEscopo(this.database, escopoId)
-      .select<TipoDemandaCatalogo[]>('tipo.id', 'tipo.nome', 'tipo.checklist')
+      .select<TipoDemandaCatalogo[]>('tipo.id', 'tipo.nome', 'tipo.checklist', 'tipo.prazo_dias_uteis as prazoDiasUteis')
       .orderBy(['tipo.nome', 'tipo.id']);
   }
 

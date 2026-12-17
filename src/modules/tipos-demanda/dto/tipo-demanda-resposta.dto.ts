@@ -42,6 +42,9 @@ class FormularioTipoDemandaDto implements FormularioTipoDemanda {
 }
 
 export class TipoDemandaRespostaDto implements TipoDemandaCatalogo {
+  @ApiProperty({ example: 10, description: 'Prazo de atendimento em dias úteis' })
+  prazoDiasUteis!: number;
+
   @ApiProperty({ example: '1' })
   id!: string;
 

@@ -88,4 +88,8 @@ test('fila exige vínculo jurídico e registra as posições alteradas em uma ú
     { ...posicoes[1], ordemNoNivel: 1, justificativa },
   ]]);
   assert.equal(registrar.mock.callCount(), 1);
+
+  const { justificativa: _justificativa, ...semJustificativa } = nova;
+  assert.equal((await priorizar(semJustificativa)).status, 201);
+  assert.equal(registrar.mock.calls.at(-1)?.arguments[2].justificativa, '');
 });

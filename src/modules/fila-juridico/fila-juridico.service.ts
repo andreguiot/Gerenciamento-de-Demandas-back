@@ -48,9 +48,10 @@ export class FilaJuridicoService {
         throw new ConflictException(`A posição deve estar entre 1 e ${destino.length + 1} neste nível.`);
       }
 
-      const decisao: Priorizacao = { ...dto, solicitacaoId };
+      const decisao: Priorizacao = { ...dto, justificativa: dto.justificativa ?? '', solicitacaoId };
       destino.splice(dto.ordemNoNivel - 1, 0, decisao);
-      const justificativa = `Posição ajustada pela priorização da solicitação #${solicitacaoId}. Motivo: ${dto.justificativa}`;
+      const justificativa = `Posição ajustada pela priorização da solicitação #${solicitacaoId}.` +
+        (dto.justificativa ? ` Motivo: ${dto.justificativa}` : '');
       const deslocamentos = this.posicoesAlteradas(destino, justificativa);
       if (nivelOrigem !== null) {
         const origem = posicoes.filter((posicao) => posicao.prioridade === nivelOrigem);

@@ -1,6 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEnum, IsInt, IsNumber, IsString, Length, Max, Min, NotContains } from 'class-validator';
+import { IsEnum, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min, NotContains } from 'class-validator';
 import { NivelPrioridade } from '../fila-juridico.entity';
 
 export class PriorizarDto {
@@ -20,12 +20,13 @@ export class PriorizarDto {
   @Max(99999999.99)
   esforcoEstimadoHoras!: number;
 
-  @ApiProperty({ example: 'Prazo nesta semana e espaço na fila para concluir a revisão.', maxLength: 2000 })
+  @ApiPropertyOptional({ example: 'Prazo nesta semana e espaço na fila para concluir a revisão.', maxLength: 2000 })
   @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @IsOptional()
   @IsString()
   @Length(1, 2000)
   @NotContains('\0')
-  justificativa!: string;
+  justificativa?: string;
 }
 
 export class PriorizacaoRegistradaDto extends PriorizarDto {

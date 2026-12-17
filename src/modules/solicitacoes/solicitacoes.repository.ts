@@ -92,6 +92,20 @@ export class SolicitacoesRepository {
       .orderBy([{ column: 's.criada_em', order: 'desc' }, { column: 's.id', order: 'desc' }]);
   }
 
+  listarNotificacoes(dono: DonoSolicitacao) {
+    return this.database('evento_solicitacao as ev')
+      .join('solicitacao as s', 's.id', 'ev.solicitacao_id').where(this.filtroDono(dono))
+      .whereNull('ev.lido_em').orderBy('ev.id', 'desc').limit(50)
+      .select('ev.id', 'ev.solicitacao_id as solicitacaoId', 'ev.status',
+        'ev.mensagem', 'ev.ocorrido_em as ocorridoEm');
+  }
+
+  async lerNotificacao(dono: DonoSolicitacao, id: string) {
+    await this.database('evento_solicitacao').where({ id }).whereNull('lido_em')
+      .whereIn('solicitacao_id', this.database('solicitacao as s').where(this.filtroDono(dono)).select('s.id'))
+      .update({ lido_em: this.database.fn.now() });
+  }
+
   async cancelar(trx: Knex.Transaction, dono: DonoSolicitacao, id: string, statusEmAberto: StatusSolicitacao[]) {
     const agora = trx.fn.now();
     await trx('solicitacao as s')

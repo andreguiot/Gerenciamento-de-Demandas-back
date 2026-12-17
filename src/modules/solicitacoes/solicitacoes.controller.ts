@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Header, Param, Patch, Post, UploadedFiles, UseGuards, UseInterceptors,
+  Body, Controller, Get, Header, HttpCode, Param, Patch, Post, UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
@@ -63,6 +63,21 @@ export class SolicitacoesController {
   @ApiOkResponse({ type: [SolicitacaoResumoDto] })
   listar(@UsuarioAtual() usuario: UsuarioAutenticado) {
     return this.solicitacoes.listar(usuario);
+  }
+
+  @Get('notificacoes')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Listar mudanças de status ainda não lidas nos próprios pedidos' })
+  listarNotificacoes(@UsuarioAtual() usuario: UsuarioAutenticado) {
+    return this.solicitacoes.listarNotificacoes(usuario);
+  }
+
+  @Patch('notificacoes/:id')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Marcar uma notificação própria como lida' })
+  lerNotificacao(@UsuarioAtual() usuario: UsuarioAutenticado, @Param('id') id: string) {
+    return this.solicitacoes.lerNotificacao(usuario, id);
   }
 
   @Get(':id')

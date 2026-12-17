@@ -109,6 +109,14 @@ export class SolicitacoesService {
     return this.solicitacoes.listar(this.donoDaSolicitacao(usuario));
   }
 
+  listarNotificacoes(usuario: UsuarioAutenticado) {
+    return this.solicitacoes.listarNotificacoes(this.donoDaSolicitacao(usuario));
+  }
+
+  lerNotificacao(usuario: UsuarioAutenticado, id: string) {
+    return this.solicitacoes.lerNotificacao(this.donoDaSolicitacao(usuario), validarId(id));
+  }
+
   async detalhar(usuario: UsuarioAutenticado, id: string) {
     const dono = this.donoDaSolicitacao(usuario);
     const solicitacaoId = validarId(id);

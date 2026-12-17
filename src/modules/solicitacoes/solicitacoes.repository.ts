@@ -6,6 +6,7 @@ import {
   type AnexoArmazenado,
   type AtendimentoJuridico,
   type ComplementoSolicitante,
+  type MensagemJuridico,
   type NovoAnexoArmazenado,
   type RespostaChecklist,
   type SolicitacaoDetalhe,
@@ -27,7 +28,7 @@ interface NovaSolicitacao extends DonoSolicitacao {
   anexos: NovoAnexoArmazenado[];
 }
 
-type DetalheSemConteudo = Omit<SolicitacaoDetalhe, 'anexos' | 'complementos' | 'atendimento'>;
+type DetalheSemConteudo = Omit<SolicitacaoDetalhe, 'anexos' | 'complementos' | 'atendimento' | 'mensagensJuridico'>;
 
 const COLUNAS_DETALHE = {
   dadosFormulario: 's.dados_formulario',
@@ -148,13 +149,16 @@ export class SolicitacoesRepository {
       .select<AnexoSolicitacao[]>(...this.colunasAnexo()).orderBy('a.id');
 
     const complementos = await this.listarComplementos(banco, solicitacao.id);
+    const mensagensJuridico = await banco('evento_solicitacao').where('solicitacao_id', solicitacao.id)
+      .whereNotNull('mensagem').orderBy('id')
+      .select<MensagemJuridico[]>('id', 'mensagem as texto', 'ocorrido_em as enviadoEm');
     const atendimento = solicitacao.status === StatusSolicitacao.Concluida
       ? await banco('atendimento_juridico').where('solicitacao_id', solicitacao.id)
         .first<AtendimentoJuridico | undefined>({
           atendenteId: 'atendente_id', respostaFinal: 'resposta_final', concluidoEm: 'concluido_em',
         })
       : null;
-    return { ...solicitacao, anexos, complementos, atendimento: atendimento ?? null };
+    return { ...solicitacao, anexos, complementos, mensagensJuridico, atendimento: atendimento ?? null };
   }
 
   private async listarComplementos(banco: Knex, solicitacaoId: string) {

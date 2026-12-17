@@ -70,6 +70,7 @@ export interface SolicitacaoDetalhe extends SolicitacaoResumo {
   canceladaEm: Date | null;
   anexos: AnexoSolicitacao[];
   complementos: ComplementoSolicitante[];
+  mensagensJuridico: MensagemJuridico[];
   atendimento: AtendimentoJuridico | null;
 }
 
@@ -87,4 +88,10 @@ export interface SolicitacaoDetalheJuridico extends SolicitacaoDetalhe {
   escopoId: string;
   escopoNome: string;
   dependencias: DependenciaOutraArea[];
+}
+
+export interface MensagemJuridico {
+  id: string;
+  texto: string;
+  enviadoEm: Date;
 }

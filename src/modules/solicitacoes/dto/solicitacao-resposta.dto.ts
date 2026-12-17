@@ -3,6 +3,7 @@ import {
   AnexoSolicitacao,
   AtendimentoJuridico,
   ComplementoSolicitante,
+  MensagemJuridico,
   RespostaChecklist,
   SolicitacaoDetalhe,
   SolicitacaoDetalheJuridico,
@@ -90,6 +91,17 @@ class AtendimentoJuridicoDto implements AtendimentoJuridico {
   concluidoEm!: Date;
 }
 
+class MensagemJuridicoDto implements MensagemJuridico {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  texto!: string;
+
+  @ApiProperty()
+  enviadoEm!: Date;
+}
+
 export class SolicitacaoDetalheDto extends SolicitacaoResumoDto implements SolicitacaoDetalhe {
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   dadosFormulario!: Record<string, string>;
@@ -111,6 +123,9 @@ export class SolicitacaoDetalheDto extends SolicitacaoResumoDto implements Solic
 
   @ApiProperty({ type: [ComplementoSolicitanteDto] })
   complementos!: ComplementoSolicitanteDto[];
+
+  @ApiProperty({ type: [MensagemJuridicoDto] })
+  mensagensJuridico!: MensagemJuridicoDto[];
 
   @ApiProperty({ type: AtendimentoJuridicoDto, nullable: true })
   atendimento!: AtendimentoJuridicoDto | null;

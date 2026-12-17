@@ -5,12 +5,12 @@ import { MessageEvent } from '@nestjs/common';
 import { Client } from 'pg';
 import { Observable } from 'rxjs';
 
-export function eventosConversa(id: string): Observable<MessageEvent> {
+export function eventosConversa(id?: string): Observable<MessageEvent> {
   return new Observable((subscriber) => {
     const client = new Client({ connectionString: process.env.DATABASE_URL });
     let encerrado = false;
     client.on('notification', (evento) => {
-      if (evento.payload === id) subscriber.next({ data: 'atualizar' });
+      if (!id || evento.payload === id) subscriber.next({ data: 'atualizar' });
     });
     client.on('error', (erro) => subscriber.error(erro));
     void client.connect().then(async () => {

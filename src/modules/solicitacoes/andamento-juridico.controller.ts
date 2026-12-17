@@ -29,6 +29,18 @@ export class AndamentoJuridicoController {
     private readonly andamento: AndamentoJuridicoService,
   ) {}
 
+  @Sse('conversas/eventos')
+  acompanharConversas(@UsuarioAtual() usuario: UsuarioAutenticado) {
+    this.andamento.validarAtendente(usuario);
+    return eventosConversa();
+  }
+
+  @Get('conversas')
+  @Header('Cache-Control', 'no-store')
+  listarConversas(@UsuarioAtual() usuario: UsuarioAutenticado) {
+    return this.andamento.listarConversas(usuario);
+  }
+
   @Get('notificacoes/mensagens')
   @Header('Cache-Control', 'no-store')
   listarMensagens(@UsuarioAtual() usuario: UsuarioAutenticado) {

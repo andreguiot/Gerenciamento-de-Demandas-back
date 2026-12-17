@@ -66,6 +66,12 @@ export class SolicitacoesController {
     return this.solicitacoes.listar(usuario);
   }
 
+  @Sse('conversas/eventos')
+  acompanharConversas(@UsuarioAtual() usuario: UsuarioAutenticado) {
+    this.solicitacoes.validarSolicitante(usuario);
+    return eventosConversa();
+  }
+
   @Get('conversas')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Listar conversas dos próprios pedidos' })

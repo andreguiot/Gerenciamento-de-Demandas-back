@@ -115,6 +115,10 @@ export class SolicitacoesService {
     return this.solicitacoes.listarConversas(this.donoDaSolicitacao(usuario));
   }
 
+  validarSolicitante(usuario: UsuarioAutenticado) {
+    this.donoDaSolicitacao(usuario);
+  }
+
   listarNotificacoes(usuario: UsuarioAutenticado) {
     return this.solicitacoes.listarNotificacoes(this.donoDaSolicitacao(usuario));
   }

@@ -103,6 +103,17 @@ export class SolicitacoesRepository {
       .orderBy('s.id', 'desc');
   }
 
+  listarConversasJuridico() {
+    return this.consultaSolicitacoes(this.database)
+      .join('usuario as u', 'u.id', 's.solicitante_id')
+      .where((query) => query.where('s.conversa_aberta', true).orWhereExists(
+        this.database('evento_solicitacao as e').select(this.database.raw('1'))
+          .whereRaw('e.solicitacao_id = s.id').whereNotNull('e.mensagem'),
+      ))
+      .select('s.conversa_aberta as conversaAberta', 'u.nome as solicitanteNome')
+      .orderBy('s.id', 'desc');
+  }
+
   listarNotificacoes(dono: DonoSolicitacao) {
     return this.database('evento_solicitacao as ev')
       .join('solicitacao as s', 's.id', 'ev.solicitacao_id').where(this.filtroDono(dono))

@@ -28,6 +28,15 @@ export class AndamentoJuridicoService {
     return this.solicitacoes.listarMensagensJuridico(usuario.id);
   }
 
+  listarConversas(usuario: UsuarioAutenticado) {
+    exigirAtendenteJuridico(usuario);
+    return this.solicitacoes.listarConversasJuridico();
+  }
+
+  validarAtendente(usuario: UsuarioAutenticado) {
+    exigirAtendenteJuridico(usuario);
+  }
+
   lerMensagem(usuario: UsuarioAutenticado, id: string) {
     exigirAtendenteJuridico(usuario);
     return this.solicitacoes.lerMensagemJuridico(usuario.id, validarId(id));

@@ -132,6 +132,12 @@ export class SolicitacoesRepository {
     await trx('solicitacao').where({ id }).update({ conversa_aberta: aberta });
   }
 
+  async registrarMensagemJuridica(trx: Knex.Transaction, id: string, status: StatusSolicitacao, mensagem: string) {
+    await trx('evento_solicitacao').insert({
+      solicitacao_id: id, status, mensagem, ocorrido_em: trx.raw('statement_timestamp()'),
+    });
+  }
+
   async atualizarAndamento(trx: Knex.Transaction, id: string, status: StatusSolicitacao, pendencia: string | null) {
     await trx('solicitacao').where({ id })
       .update({ status, pendencia, atualizada_em: trx.raw('statement_timestamp()') });

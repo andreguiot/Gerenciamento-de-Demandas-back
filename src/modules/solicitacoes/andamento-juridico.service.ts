@@ -54,6 +54,18 @@ export class AndamentoJuridicoService {
     });
   }
 
+  enviarMensagem(usuario: UsuarioAutenticado, id: string, mensagem: string) {
+    exigirAtendenteJuridico(usuario);
+    const solicitacaoId = validarId(id);
+    return this.solicitacoes.emTransacao(async (trx) => {
+      const solicitacao = await this.solicitacoes.bloquearStatus(trx, solicitacaoId);
+      if (!solicitacao) throw new NotFoundException('Solicitação não encontrada.');
+      if (!solicitacao.conversaAberta) throw new ConflictException('A conversa está encerrada.');
+      await this.solicitacoes.registrarMensagemJuridica(trx, solicitacaoId, solicitacao.status, mensagem);
+      return this.carregarDetalhe(solicitacaoId, trx);
+    });
+  }
+
   registrarDependencia(usuario: UsuarioAutenticado, id: string, dto: RegistrarDependenciaDto) {
     return this.alterarAndamento(usuario, id, async (trx, solicitacaoId, status) => {
       if (status !== StatusSolicitacao.EmAnalise) {
